@@ -8,6 +8,14 @@ publish.workspace = true
 
 [dependencies]
 hide-core.workspace = true
+objc2-core-foundation.workspace = true
+objc2-core-graphics.workspace = true
+objc2-image-io.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+miniz_oxide.workspace = true
+crc32fast.workspace = true
 
 [lints]
 workspace = true

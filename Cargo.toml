@@ -48,6 +48,31 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSWindowController",
 ] }
 serde_json = "=1.0.154"
+# hide-macos: ImageIO and CoreGraphics.
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "CFCGTypes",
+    "CFData",
+    "CFDictionary",
+    "CFNumber",
+    "CFString",
+] }
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "CGBitmapContext",
+    "CGColorSpace",
+    "CGContext",
+    "CGImage",
+] }
+objc2-image-io = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "CGImageProperties",
+    "CGImageSource",
+    "objc2-core-graphics",
+] }
+# hide-core: inflate and deflate for the PNG, and CRC-32 for the PNG and the envelope.
+miniz_oxide = "=0.9.1"
+crc32fast = "=1.5.6"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
