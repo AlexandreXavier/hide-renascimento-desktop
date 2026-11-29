@@ -4,9 +4,7 @@
 name: check
 on:
   push:
-    paths-ignore: ['**/*.md']
   pull_request:
-    paths-ignore: ['**/*.md']
   workflow_dispatch:
 concurrency:
   group: check-${{ github.ref }}-${{ github.event_name }}
@@ -20,13 +18,13 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The same Xcode as the Mac of development; macos-15-intel would otherwise use 16.4.
       - run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - run: xcodebuild -version
       # The toolchain of rust-toolchain.toml (1.99.1, with both macOS targets), installed explicitly.
       - run: rustup toolchain install
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
