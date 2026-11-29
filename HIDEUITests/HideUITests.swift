@@ -114,15 +114,19 @@ final class HideUITests: XCTestCase {
         let panel = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs.firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "the save panel appears")
         let name = panel.textFields.firstMatch
+        // The panel shows «imagem» when the system hides extensions; the file is «imagem.png».
         let proposed = (name.value as? String) ?? ""
-        XCTAssertEqual(proposed, "imagem.png", "the name says nothing about what the image carries")
+        XCTAssertTrue(["imagem", "imagem.png"].contains(proposed), "the name says nothing about what the image carries: \(proposed)")
+        // ⌘⇧G asks for a folder, in a field that has the keyboard as soon as it appears.
         app.typeKey("g", modifierFlags: [.command, .shift])
-        let path = panel.comboBoxes.firstMatch.exists ? panel.comboBoxes.firstMatch : panel.textFields.element(boundBy: 1)
-        XCTAssertTrue(path.waitForExistence(timeout: 10), "the panel asks for a folder")
-        path.typeText(folder.path + "\r")
+        // A text field in recent macOS, a combo box in older ones.
+        let asked = panel.textFields["PathTextField"].waitForExistence(timeout: 10) || panel.comboBoxes.firstMatch.exists
+        XCTAssertTrue(asked, "the panel asks for a folder")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(folder.path + "\r")
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(panel.waitForNonExistence(timeout: 10), "the save panel closes")
-        let file = folder.appendingPathComponent(proposed)
+        let file = folder.appendingPathComponent("imagem.png")
         let written = expectation(for: NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path) }, evaluatedWith: nil)
         wait(for: [written], timeout: 10)
         return file

@@ -26,9 +26,9 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAccessibility, NSButton, NSColor, NSFont, NSImage, NSImageScaling, NSImageView,
-    NSLayoutAttribute, NSMenuItem, NSModalResponseOK, NSOpenPanel, NSPopUpButton,
-    NSProgressIndicator, NSProgressIndicatorStyle, NSResponder, NSSavePanel, NSScrollView,
-    NSStackView, NSStackViewDistribution, NSTextDelegate, NSTextField, NSTextView,
+    NSLayoutAttribute, NSLayoutConstraintOrientation, NSMenuItem, NSModalResponseOK, NSOpenPanel,
+    NSPopUpButton, NSProgressIndicator, NSProgressIndicatorStyle, NSResponder, NSSavePanel,
+    NSScrollView, NSStackView, NSStackViewDistribution, NSTextDelegate, NSTextField, NSTextView,
     NSTextViewDelegate, NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_foundation::{
@@ -696,6 +696,14 @@ fn animate(spinner: &NSProgressIndicator, on: bool) {
 
 /// The image as wide as its column, at a fixed height.
 fn image_box(image: &NSImageView, column: &NSStackView) {
+    // An image view asks for the image's own size, and a photo's pixels would push the columns
+    // past the window: it takes the box it is given and scales the image into it.
+    for orientation in [
+        NSLayoutConstraintOrientation::Horizontal,
+        NSLayoutConstraintOrientation::Vertical,
+    ] {
+        image.setContentCompressionResistancePriority_forOrientation(250.0, orientation);
+    }
     for constraint in [
         image
             .widthAnchor()
