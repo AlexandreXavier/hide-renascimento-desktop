@@ -40,6 +40,12 @@ pub(crate) const MAX_FILE_BYTES: usize = 20 * 1024 * 1024;
 /// …and no image above 16 million pixels.
 pub(crate) const MAX_PIXELS: usize = 16 * 1024 * 1024;
 
+/// A cover image is reduced before anything is hidden in it, so a photo far larger than what
+/// Extrair accepts is still a good cover: up to 64 MB…
+pub(crate) const MAX_COVER_FILE_BYTES: usize = 64 * 1024 * 1024;
+/// …and 128 million pixels.
+pub(crate) const MAX_COVER_PIXELS: usize = 128 * 1024 * 1024;
+
 pub(crate) fn check_dimensions(width: usize, height: usize) -> Result<(), HideError> {
     if width < 1 || height < 1 {
         return Err(HideError::InvalidImage);
@@ -73,4 +79,47 @@ pub(crate) fn pixels(file: &[u8], decoder: &dyn ImageDecoder) -> Result<PixelIma
         return Err(HideError::InvalidImage);
     }
     Ok(image)
+}
+
+/// The pixels of a cover image, in any format the system opens, and its size as seen. A large
+/// photo comes back already smaller than it is stored, never below `longest_side`.
+pub(crate) fn cover(
+    file: &[u8],
+    decoder: &dyn ImageDecoder,
+    longest_side: usize,
+) -> Result<(PixelImage, Size), HideError> {
+    if file.len() > MAX_COVER_FILE_BYTES {
+        return Err(HideError::ImageTooLarge);
+    }
+    if file.starts_with(&png::SIGNATURE) {
+        match png::pixels(file) {
+            Ok(Some(image)) => {
+                let size = Size {
+                    width: image.width,
+                    height: image.height,
+                };
+                return Ok((image, size));
+            }
+            // Too many pixels to read exactly: the system decoder below opens it smaller.
+            Err(HideError::ImageTooLarge) | Ok(None) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    let size = decoder.size(file).ok_or(HideError::InvalidImage)?;
+    if size.width < 1 || size.height < 1 {
+        return Err(HideError::InvalidImage);
+    }
+    if size.width > MAX_COVER_PIXELS
+        || size.height > MAX_COVER_PIXELS
+        || size.width * size.height > MAX_COVER_PIXELS
+    {
+        return Err(HideError::ImageTooLarge);
+    }
+    let image = decoder
+        .decode(file, Some(longest_side))
+        .ok_or(HideError::InvalidImage)?;
+    if image.width < 1 || image.height < 1 || image.rgba.len() != image.width * image.height * 4 {
+        return Err(HideError::InvalidImage);
+    }
+    Ok((image, size))
 }

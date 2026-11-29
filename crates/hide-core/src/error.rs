@@ -12,7 +12,8 @@ pub enum HideError {
     UnsupportedImage,
     /// The file says it is an image but cannot be opened.
     InvalidImage,
-    /// The file is over 20 MB or the image over 16 million pixels.
+    /// The file is over 20 MB or the image over 16 million pixels; as a cover image, over 64 MB
+    /// or 128 million pixels.
     ImageTooLarge,
     /// No message was found. This does not prove the image carries nothing.
     NoPayload,
@@ -25,6 +26,12 @@ pub enum HideError {
     PasswordRequired,
     /// What was hidden is not text.
     BinaryPayload,
+    /// There is no message to hide.
+    EmptyMessage,
+    /// The message has more bytes of UTF-8 than the cover image carries.
+    CapacityExceeded,
+    /// The image written did not give the message back when reopened, so it was not handed over.
+    VerificationFailed,
     /// A destined message that the identity on this device cannot open.
     NotForYou,
 }
@@ -41,6 +48,9 @@ impl HideError {
             HideError::UnverifiedPayload => "UNVERIFIED_PAYLOAD",
             HideError::PasswordRequired => "PASSWORD_REQUIRED",
             HideError::BinaryPayload => "BINARY_PAYLOAD",
+            HideError::EmptyMessage => "EMPTY_MESSAGE",
+            HideError::CapacityExceeded => "CAPACITY_EXCEEDED",
+            HideError::VerificationFailed => "VERIFICATION_FAILED",
             HideError::NotForYou => "NOT_FOR_YOU",
         }
     }

@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use crate::HideError;
 use crate::dct::{self, Content};
-use crate::image::{self, ImageDecoder};
+use crate::image::{self, ImageDecoder, Size};
+use crate::{CoverImage, HideError, png};
 
 /// Whether anyone with the image extracts the message, or only its recipient.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -30,6 +30,15 @@ impl ExtractedMessage {
     }
 }
 
+/// A cover image with a message hidden in it, checked before it was handed over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HiddenImage {
+    /// The file to share: a PNG, the only form in which every pixel stays as written.
+    pub png: Vec<u8>,
+    pub size: Size,
+    pub text_bytes: usize,
+}
+
 /// The engine, with the system's image decoder it opens images with. Cheap to clone, and safe to
 /// use from any thread: the heavy work belongs off the main thread.
 #[derive(Clone)]
@@ -42,6 +51,39 @@ impl Hide {
         Hide {
             decoder: Arc::new(decoder),
         }
+    }
+
+    /// Opens a cover image in any format the system reads (HEIC included), reduced so that its
+    /// longest side is at most 1280 px. The file itself is never changed.
+    pub fn cover(&self, file: &[u8]) -> Result<CoverImage, HideError> {
+        CoverImage::open(file, self.decoder.as_ref())
+    }
+
+    /// Hides `text` in the cover image as an open message.
+    ///
+    /// The image returned was reopened and gave the same text back; one that does not is never
+    /// returned, and the error is [`HideError::VerificationFailed`].
+    pub fn hide(&self, text: &str, cover: &CoverImage) -> Result<HiddenImage, HideError> {
+        let payload = text.as_bytes();
+        if payload.is_empty() {
+            return Err(HideError::EmptyMessage);
+        }
+        if payload.len() > cover.open_capacity() {
+            return Err(HideError::CapacityExceeded);
+        }
+        let png = png::data(&dct::write(payload, Content::Text, &cover.pixels));
+        let expected = ExtractedMessage {
+            text: text.to_owned(),
+            kind: Kind::Open,
+        };
+        if self.extract(&png) != Ok(expected) {
+            return Err(HideError::VerificationFailed);
+        }
+        Ok(HiddenImage {
+            png,
+            size: cover.size(),
+            text_bytes: payload.len(),
+        })
     }
 
     /// Extracts the message hidden in a PNG or JPEG file, read as it is. A destined message needs

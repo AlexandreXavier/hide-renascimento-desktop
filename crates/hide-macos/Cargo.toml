@@ -14,6 +14,8 @@ objc2-image-io.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+# The tests write images with ImageIO, as TestImages.swift does on the iPhone.
+objc2-image-io = { workspace = true, features = ["CGImageDestination"] }
 miniz_oxide.workspace = true
 crc32fast.workspace = true
 

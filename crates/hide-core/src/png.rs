@@ -1,6 +1,6 @@
-//! Reads the pixels of a PNG exactly as they are stored. A system decoder may premultiply by alpha
-//! or convert colour on the way, and the engine needs the stored values; so the PNG that both HIDE
-//! write is read here, byte for byte.
+//! Writes and reads the pixels of a PNG exactly as they are stored. A system decoder or encoder may
+//! premultiply by alpha or convert colour on the way, and the engine needs the stored values; so
+//! the PNG that every HIDE writes is written and read here, byte for byte.
 
 use crate::HideError;
 use crate::image::{PixelImage, check_dimensions};
@@ -127,6 +127,75 @@ pub(crate) fn pixels(file: &[u8]) -> Result<Option<PixelImage>, HideError> {
         height,
         rgba,
     }))
+}
+
+/// A PNG holding exactly these pixels: 8-bit RGBA, not interlaced, nothing about colour added.
+pub(crate) fn data(image: &PixelImage) -> Vec<u8> {
+    let stride = image.width * 4;
+    let pixels = &image.rgba;
+    let mut rows = Vec::with_capacity((stride + 1) * image.height);
+    let mut candidate = vec![0u8; stride];
+    let mut best = vec![0u8; stride];
+    for y in 0..image.height {
+        let row = y * stride;
+        // Whichever filter leaves the smallest residue compresses best; none changes a pixel.
+        let (mut best_filter, mut best_cost) = (0u8, usize::MAX);
+        for filter in 0..=4u8 {
+            let mut cost = 0;
+            for x in 0..stride {
+                let left = if x >= 4 { pixels[row + x - 4] } else { 0 };
+                let up = if y > 0 { pixels[row - stride + x] } else { 0 };
+                let up_left = if x >= 4 && y > 0 {
+                    pixels[row - stride + x - 4]
+                } else {
+                    0
+                };
+                let predicted = match filter {
+                    1 => left,
+                    2 => up,
+                    3 => ((u16::from(left) + u16::from(up)) / 2) as u8,
+                    4 => paeth(left, up, up_left),
+                    _ => 0,
+                };
+                let residue = pixels[row + x].wrapping_sub(predicted);
+                candidate[x] = residue;
+                cost += usize::from(if residue < 128 {
+                    residue
+                } else {
+                    residue.wrapping_neg()
+                });
+            }
+            if cost < best_cost {
+                (best_cost, best_filter) = (cost, filter);
+                std::mem::swap(&mut best, &mut candidate);
+            }
+        }
+        rows.push(best_filter);
+        rows.extend_from_slice(&best);
+    }
+
+    let mut header = (image.width as u32).to_be_bytes().to_vec();
+    header.extend_from_slice(&(image.height as u32).to_be_bytes());
+    header.extend_from_slice(&[8, 6, 0, 0, 0]);
+    let mut file = SIGNATURE.to_vec();
+    chunk(&mut file, b"IHDR", &header);
+    chunk(
+        &mut file,
+        b"IDAT",
+        &miniz_oxide::deflate::compress_to_vec_zlib(&rows, 6),
+    );
+    chunk(&mut file, b"IEND", &[]);
+    file
+}
+
+/// `length | type | body | CRC-32 of type and body`
+fn chunk(file: &mut Vec<u8>, kind: &[u8; 4], body: &[u8]) {
+    file.extend_from_slice(&(body.len() as u32).to_be_bytes());
+    let start = file.len();
+    file.extend_from_slice(kind);
+    file.extend_from_slice(body);
+    let crc = crc32fast::hash(&file[start..]);
+    file.extend_from_slice(&crc.to_be_bytes());
 }
 
 fn paeth(left: u8, up: u8, up_left: u8) -> u8 {
