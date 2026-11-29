@@ -12,7 +12,7 @@ use crate::image::PixelImage;
 pub(crate) enum Content {
     Text,
     PasswordProtected,
-    Destined,
+    Addressed,
 }
 
 /// The bytes a cover image carries, with what the envelope says they are.
@@ -43,7 +43,7 @@ pub(crate) fn write(payload: &[u8], content: Content, image: &PixelImage) -> Pix
     let flag = match content {
         Content::Text => 0,
         Content::PasswordProtected => 1,
-        Content::Destined => 2,
+        Content::Addressed => 2,
     };
     let mut envelope = b"STU1".to_vec();
     envelope.push(flag);
@@ -103,7 +103,7 @@ fn envelope(data: Vec<u8>) -> Result<Carried, HideError> {
     let content = match data[4] {
         0 => Content::Text,
         1 => Content::PasswordProtected,
-        2 => Content::Destined,
+        2 => Content::Addressed,
         _ => return Err(HideError::CorruptPayload),
     };
     let payload = data[ENVELOPE_HEADER_LENGTH..].to_vec();
@@ -125,11 +125,11 @@ struct Blocks<'a> {
 
 impl<'a> Blocks<'a> {
     fn new(image: &'a PixelImage) -> Self {
-        let per_row = image.width / 8;
+        let per_row = image.size.width / 8;
         Blocks {
             image,
             per_row,
-            count: per_row * (image.height / 8),
+            count: per_row * (image.size.height / 8),
             cosines: std::array::from_fn(|x| (f64::from(2 * x as u32 + 1) * PI / 16.0).cos()),
             scale: 1.0 / (2.0 * 8f64.sqrt()),
         }
@@ -163,7 +163,7 @@ impl<'a> Blocks<'a> {
         for x in 0..8 {
             let mut column = 0.0;
             for y in 0..8 {
-                let at = ((top + y) * self.image.width + left + x) * 4;
+                let at = ((top + y) * self.image.size.width + left + x) * 4;
                 column += squeeze(
                     0.299 * f64::from(pixels[at])
                         + 0.587 * f64::from(pixels[at + 1])
@@ -186,7 +186,7 @@ impl<'a> Blocks<'a> {
         for x in 0..8 {
             let change = (target - coefficient) * self.cosines[x] * self.scale;
             for y in 0..8 {
-                let at = ((top + y) * self.image.width + left + x) * 4;
+                let at = ((top + y) * self.image.size.width + left + x) * 4;
                 for channel in &mut pixels[at..at + 3] {
                     let value = squeeze(f64::from(*channel)) + change;
                     *channel = (value.clamp(0.0, 255.0) + 0.5).floor() as u8;

@@ -1,5 +1,5 @@
 //! Ocultar and Extrair as a person sees them. This is the one place that knows whether a message is
-//! open or destined; the engine below it only carries bytes.
+//! open or addressed; the engine below it only carries bytes.
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ pub enum Kind {
     /// A mensagem aberta: anyone with the cover image extracts it.
     Open,
     /// A mensagem destinada: only the recipient extracts it.
-    Destined,
+    Addressed,
 }
 
 /// What Extrair gives back.
@@ -86,8 +86,8 @@ impl Hide {
         })
     }
 
-    /// Extracts the message hidden in a PNG or JPEG file, read as it is. A destined message needs
-    /// the identity it was destined to, so without one it is [`HideError::NotForYou`].
+    /// Extracts the message hidden in a PNG or JPEG file, read as it is. An addressed message
+    /// needs the identity it is addressed to, so without one it is [`HideError::NotForYou`].
     ///
     /// Every text returned passed its integrity check. Anything else is an error.
     pub fn extract(&self, file: &[u8]) -> Result<ExtractedMessage, HideError> {
@@ -103,7 +103,7 @@ impl Hide {
                 })
             }
             Content::PasswordProtected => Err(HideError::PasswordRequired),
-            Content::Destined => Err(HideError::NotForYou),
+            Content::Addressed => Err(HideError::NotForYou),
         }
     }
 }

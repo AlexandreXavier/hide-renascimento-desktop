@@ -30,7 +30,9 @@ impl ImageDecoder for ImageIODecoder {
     fn decode(&self, file: &[u8], longest_side: Option<usize>) -> Option<PixelImage> {
         let opened = Opened::new(file)?;
         let image = match longest_side {
-            Some(side) if opened.width.max(opened.height) > side => opened.thumbnail(side)?,
+            Some(side) if opened.stored.width.max(opened.stored.height) > side => {
+                opened.thumbnail(side)?
+            }
             _ => opened.image()?,
         };
         Some(upright(drawn_in_srgb(&image)?, opened.orientation))
@@ -41,10 +43,56 @@ impl ImageDecoder for ImageIODecoder {
 struct Opened {
     source: CFRetained<CGImageSource>,
     /// As stored, before the orientation.
-    width: usize,
-    height: usize,
-    /// EXIF orientation, 1 to 8.
-    orientation: i64,
+    stored: Size,
+    orientation: Orientation,
+}
+
+/// An EXIF orientation, 1 to 8: how the pixels as stored turn into the image as it is seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Orientation(i64);
+
+impl Orientation {
+    /// Stored as it is seen, as is a file that says nothing or something outside 1 to 8.
+    const UPRIGHT: Orientation = Orientation(1);
+
+    fn from_exif(value: Option<i64>) -> Self {
+        match value {
+            Some(value) if (1..=8).contains(&value) => Orientation(value),
+            _ => Self::UPRIGHT,
+        }
+    }
+
+    /// Whether the image is seen on its side: its width and height swap.
+    fn turned(self) -> bool {
+        self.0 >= 5
+    }
+
+    /// The size the image is seen at, stored at `stored`.
+    fn seen(self, stored: Size) -> Size {
+        if self.turned() {
+            Size {
+                width: stored.height,
+                height: stored.width,
+            }
+        } else {
+            stored
+        }
+    }
+
+    /// Where the pixel seen at (x, y) is stored, in an image stored at `stored`.
+    fn stored_at(self, x: usize, y: usize, stored: Size) -> (usize, usize) {
+        let (w, h) = (stored.width, stored.height);
+        match self.0 {
+            2 => (w - 1 - x, y),
+            3 => (w - 1 - x, h - 1 - y),
+            4 => (x, h - 1 - y),
+            5 => (y, x),
+            6 => (y, h - 1 - x),
+            7 => (w - 1 - y, h - 1 - x),
+            8 => (w - 1 - y, x),
+            _ => (x, y),
+        }
+    }
 }
 
 impl Opened {
@@ -72,29 +120,17 @@ impl Opened {
             )
         };
         Some(Opened {
-            width: usize::try_from(number(width_key)?).ok()?,
-            height: usize::try_from(number(height_key)?).ok()?,
-            orientation: number(orientation_key).unwrap_or(1),
+            stored: Size {
+                width: usize::try_from(number(width_key)?).ok()?,
+                height: usize::try_from(number(height_key)?).ok()?,
+            },
+            orientation: Orientation::from_exif(number(orientation_key)),
             source,
         })
     }
 
-    fn turned(&self) -> bool {
-        (5..=8).contains(&self.orientation)
-    }
-
     fn seen_size(&self) -> Size {
-        if self.turned() {
-            Size {
-                width: self.height,
-                height: self.width,
-            }
-        } else {
-            Size {
-                width: self.width,
-                height: self.height,
-            }
-        }
+        self.orientation.seen(self.stored)
     }
 
     fn image(&self) -> Option<CFRetained<CGImage>> {
@@ -169,8 +205,7 @@ fn drawn_in_srgb(image: &CGImage) -> Option<PixelImage> {
         unpremultiply(&mut rgba);
     }
     Some(PixelImage {
-        width,
-        height,
+        size: Size { width, height },
         rgba,
     })
 }
@@ -187,35 +222,20 @@ fn unpremultiply(rgba: &mut [u8]) {
     }
 }
 
-/// Applies an EXIF orientation (1 to 8), moving pixels without resampling them.
-fn upright(stored: PixelImage, orientation: i64) -> PixelImage {
-    if !(2..=8).contains(&orientation) {
+/// Applies an EXIF orientation, moving pixels without resampling them.
+fn upright(stored: PixelImage, orientation: Orientation) -> PixelImage {
+    if orientation == Orientation::UPRIGHT {
         return stored;
     }
-    let (w, h) = (stored.width, stored.height);
-    let turned = orientation >= 5;
-    let (width, height) = if turned { (h, w) } else { (w, h) };
+    let size = orientation.seen(stored.size);
     let mut rgba = vec![0u8; stored.rgba.len()];
-    for y in 0..height {
-        for x in 0..width {
-            // Where the pixel seen at (x, y) is stored.
-            let (sx, sy) = match orientation {
-                2 => (w - 1 - x, y),
-                3 => (w - 1 - x, h - 1 - y),
-                4 => (x, h - 1 - y),
-                5 => (y, x),
-                6 => (y, h - 1 - x),
-                7 => (w - 1 - y, h - 1 - x),
-                _ => (w - 1 - y, x),
-            };
-            let from = (sy * w + sx) * 4;
-            let to = (y * width + x) * 4;
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let (sx, sy) = orientation.stored_at(x, y, stored.size);
+            let from = (sy * stored.size.width + sx) * 4;
+            let to = (y * size.width + x) * 4;
             rgba[to..to + 4].copy_from_slice(&stored.rgba[from..from + 4]);
         }
     }
-    PixelImage {
-        width,
-        height,
-        rgba,
-    }
+    PixelImage { size, rgba }
 }

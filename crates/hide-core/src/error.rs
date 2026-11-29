@@ -32,7 +32,7 @@ pub enum HideError {
     CapacityExceeded,
     /// The image written did not give the message back when reopened, so it was not handed over.
     VerificationFailed,
-    /// A destined message that the identity on this device cannot open.
+    /// An addressed message that the identity on this device cannot open.
     NotForYou,
 }
 

@@ -3,7 +3,7 @@
 //! the PNG that every HIDE writes is written and read here, byte for byte.
 
 use crate::HideError;
-use crate::image::{PixelImage, check_dimensions};
+use crate::image::{EXTRACT_LIMITS, PixelImage, Size, check_dimensions};
 
 pub(crate) const SIGNATURE: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -36,7 +36,7 @@ pub(crate) fn pixels(file: &[u8]) -> Result<Option<PixelImage>, HideError> {
                 }
                 width = uint32(body, 0) as usize;
                 height = uint32(body, 4) as usize;
-                check_dimensions(width, height)?;
+                check_dimensions(Size { width, height }, EXTRACT_LIMITS)?;
                 if body[10] != 0 || body[11] != 0 || body[12] > 1 {
                     return Err(HideError::InvalidImage);
                 }
@@ -123,20 +123,20 @@ pub(crate) fn pixels(file: &[u8]) -> Result<Option<PixelImage>, HideError> {
         std::mem::swap(&mut previous, &mut current);
     }
     Ok(Some(PixelImage {
-        width,
-        height,
+        size: Size { width, height },
         rgba,
     }))
 }
 
 /// A PNG holding exactly these pixels: 8-bit RGBA, not interlaced, nothing about colour added.
 pub(crate) fn data(image: &PixelImage) -> Vec<u8> {
-    let stride = image.width * 4;
+    let Size { width, height } = image.size;
+    let stride = width * 4;
     let pixels = &image.rgba;
-    let mut rows = Vec::with_capacity((stride + 1) * image.height);
+    let mut rows = Vec::with_capacity((stride + 1) * height);
     let mut candidate = vec![0u8; stride];
     let mut best = vec![0u8; stride];
-    for y in 0..image.height {
+    for y in 0..height {
         let row = y * stride;
         // Whichever filter leaves the smallest residue compresses best; none changes a pixel.
         let (mut best_filter, mut best_cost) = (0u8, usize::MAX);
@@ -174,8 +174,8 @@ pub(crate) fn data(image: &PixelImage) -> Vec<u8> {
         rows.extend_from_slice(&best);
     }
 
-    let mut header = (image.width as u32).to_be_bytes().to_vec();
-    header.extend_from_slice(&(image.height as u32).to_be_bytes());
+    let mut header = (width as u32).to_be_bytes().to_vec();
+    header.extend_from_slice(&(height as u32).to_be_bytes());
     header.extend_from_slice(&[8, 6, 0, 0, 0]);
     let mut file = SIGNATURE.to_vec();
     chunk(&mut file, b"IHDR", &header);

@@ -67,26 +67,27 @@ fn reduced_size(size: Size) -> Size {
 /// destination pixel; colour is also weighted by alpha, so transparent pixels do not darken the
 /// edges.
 fn reduce(image: PixelImage, size: Size) -> PixelImage {
-    let (width, height) = (size.width, size.height);
-    if width == image.width && height == image.height {
+    if size == image.size {
         return image;
     }
+    let (width, height) = (size.width, size.height);
+    let source = image.size;
     let byte = |value: f64| (value + 0.5).floor().clamp(0.0, 255.0) as u8;
     let mut rgba = vec![0u8; width * height * 4];
-    let scale_x = image.width as f64 / width as f64;
-    let scale_y = image.height as f64 / height as f64;
+    let scale_x = source.width as f64 / width as f64;
+    let scale_y = source.height as f64 / height as f64;
     for y in 0..height {
         let (top, bottom) = (y as f64 * scale_y, (y + 1) as f64 * scale_y);
         for x in 0..width {
             let (left, right) = (x as f64 * scale_x, (x + 1) as f64 * scale_x);
             let (mut colour, mut opacity, mut area) = ([0.0f64; 3], 0.0, 0.0);
             let mut sy = top as usize;
-            while (sy as f64) < bottom && sy < image.height {
+            while (sy as f64) < bottom && sy < source.height {
                 let rows = ((sy + 1) as f64).min(bottom) - (sy as f64).max(top);
                 let mut sx = left as usize;
-                while (sx as f64) < right && sx < image.width {
+                while (sx as f64) < right && sx < source.width {
                     let weight = rows * (((sx + 1) as f64).min(right) - (sx as f64).max(left));
-                    let at = (sy * image.width + sx) * 4;
+                    let at = (sy * source.width + sx) * 4;
                     let alpha = f64::from(image.rgba[at + 3]) * weight;
                     for (c, sum) in colour.iter_mut().enumerate() {
                         *sum += f64::from(image.rgba[at + c]) * alpha;
@@ -106,9 +107,5 @@ fn reduce(image: PixelImage, size: Size) -> PixelImage {
             rgba[at + 3] = if area > 0.0 { byte(opacity / area) } else { 0 };
         }
     }
-    PixelImage {
-        width,
-        height,
-        rgba,
-    }
+    PixelImage { size, rgba }
 }

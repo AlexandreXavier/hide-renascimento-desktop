@@ -6,7 +6,7 @@
 //   node scripts/web-read.mjs <path to a hide-web checkout> [--as <secret key, hex>] <image.png>...
 //
 // With `--as`, the web extracts as the device holding that identity, which is
-// how a destined message is read; `sender` is then the code of who destined it.
+// how an addressed message is read; `sender` is then the code of who addressed it.
 //
 // Prints a JSON array, one entry per image: `direct`, `jpeg` by quality,
 // `twice` (re-encoded, then re-encoded again) and `resized` (re-encoded at half
