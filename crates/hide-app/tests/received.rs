@@ -4,7 +4,7 @@
 //! Each test writes to a pasteboard of its own, as the app it came from would, never to the one
 //! the person copies with.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use hide_app::ReceivedImage;
 use objc2::rc::Retained;
@@ -23,7 +23,10 @@ fn pasteboard(data: &[(&NSString, &[u8])]) -> Retained<NSPasteboard> {
     for (kind, bytes) in data {
         item.setData_forType(&NSData::with_bytes(bytes), kind);
     }
-    let items = NSArray::from_retained_slice(&[ProtocolObject::<dyn NSPasteboardWriting>::from_retained(item)]);
+    let items =
+        NSArray::from_retained_slice(&[ProtocolObject::<dyn NSPasteboardWriting>::from_retained(
+            item,
+        )]);
     assert!(pasteboard.writeObjects(&items));
     pasteboard
 }
@@ -36,7 +39,7 @@ fn fixture(name: &str) -> PathBuf {
         .unwrap()
 }
 
-fn file_url(path: &PathBuf) -> Vec<u8> {
+fn file_url(path: &Path) -> Vec<u8> {
     let url = NSURL::fileURLWithPath(&NSString::from_str(path.to_str().unwrap()));
     url.absoluteString().unwrap().to_string().into_bytes()
 }
@@ -103,6 +106,32 @@ fn text_alone_brings_no_image() {
     let pasteboard = pasteboard(&[(&text, b"a link to a contact")]);
 
     assert_eq!(ReceivedImage::from_pasteboard(&pasteboard), None);
+}
+
+/// Editar → Colar is offered when the clipboard has an image, without reading its data.
+#[test]
+fn an_image_is_offered_by_a_file_or_any_image_data_but_not_by_text() {
+    // SAFETY: constants of AppKit.
+    let (url, tiff, png) = unsafe {
+        (
+            NSPasteboardTypeFileURL,
+            NSPasteboardTypeTIFF,
+            NSPasteboardTypePNG,
+        )
+    };
+    let file = file_url(&fixture("aberta.png"));
+    let text = NSString::from_str("public.utf8-plain-text");
+
+    assert!(ReceivedImage::is_offered_by(&pasteboard(&[(url, &file)])));
+    assert!(ReceivedImage::is_offered_by(&pasteboard(&[(
+        png, b"\x89PNG"
+    )])));
+    assert!(ReceivedImage::is_offered_by(&pasteboard(&[(
+        tiff, b"II*\0"
+    )])));
+    assert!(!ReceivedImage::is_offered_by(&pasteboard(&[(
+        &text, b"ok"
+    )])));
 }
 
 #[test]

@@ -5,6 +5,8 @@ mod contacts;
 mod extract;
 mod hide;
 
+pub(crate) use extract::ExtractView;
+
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::NSView;

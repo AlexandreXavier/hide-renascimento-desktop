@@ -15,9 +15,9 @@ use objc2_foundation::{
     NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
 };
 
-use crate::Section;
-use crate::sections;
+use crate::sections::{self, ExtractView};
 use crate::text::tr;
+use crate::{ReceivedImage, Section};
 
 /// The accessibility identifier of the segmented control, for the UI tests.
 const SECTIONS_IDENTIFIER: &str = "sections";
@@ -64,12 +64,22 @@ define_class!(
             }
         }
 
+        /// Editar → Colar (⌘V) goes to the section shown, when it takes images and nothing in it
+        /// is the first responder.
+        #[unsafe(method(paste:))]
+        fn paste(&self, sender: Option<&AnyObject>) {
+            if let Some(view) = self.shown_view_answering(sel!(paste:)) {
+                // SAFETY: the view answers paste:, which takes the sender.
+                let () = unsafe { msg_send![&*view, paste: sender] };
+            }
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match item.action() {
-                Some(action) if action == sel!(openDocument:) => {
-                    self.shown_view_answering(action).is_some()
-                }
+                Some(action) if action == sel!(openDocument:) || action == sel!(paste:) => self
+                    .shown_view_answering(action)
+                    .is_some_and(|view| validates(&view, item)),
                 _ => true,
             }
         }
@@ -175,6 +185,25 @@ impl MainWindowController {
         item
     }
 
+    /// An image dropped on the Dock icon or opened with «Abrir com»: the window comes forward on
+    /// Extrair, which extracts it. The other sections keep what they had.
+    pub(crate) fn receive(&self, image: ReceivedImage) {
+        self.show(Section::Extract);
+        let extract = self
+            .section_view(Section::Extract)
+            .and_then(|view| view.downcast::<ExtractView>().ok());
+        if let Some(extract) = extract {
+            extract.receive(image);
+        }
+        // SAFETY: a nil sender is allowed.
+        unsafe { self.showWindow(None) };
+    }
+
+    fn section_view(&self, section: Section) -> Option<Retained<NSView>> {
+        let tabs = self.ivars().tabs.get()?;
+        tabs.tabViewItemAtIndex(section.index()).view(self.mtm())
+    }
+
     /// The root view of the section shown, if it answers `action`.
     fn shown_view_answering(&self, action: Sel) -> Option<Retained<NSView>> {
         let view = self
@@ -194,4 +223,13 @@ impl MainWindowController {
             control.setSelectedSegment(section.index());
         }
     }
+}
+
+/// Whether `view` enables `item`, when it validates its items at all.
+fn validates(view: &NSView, item: &NSMenuItem) -> bool {
+    if !view.respondsToSelector(sel!(validateMenuItem:)) {
+        return true;
+    }
+    // SAFETY: the view answers validateMenuItem:, which takes the item and returns a BOOL.
+    unsafe { msg_send![view, validateMenuItem: item] }
 }

@@ -4,9 +4,12 @@
 use std::io;
 use std::path::PathBuf;
 
+use objc2::Message;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSPasteboard, NSURLNSPasteboardSupport};
-use objc2_foundation::{NSString, NSURL};
+use objc2_app_kit::{
+    NSImage, NSPasteboard, NSPasteboardType, NSPasteboardTypeFileURL, NSURLNSPasteboardSupport,
+};
+use objc2_foundation::{NSArray, NSString, NSURL};
 use objc2_uniform_type_identifiers::{UTType, UTTypeImage, UTTypeJPEG, UTTypePNG};
 
 /// An image as it reached the app.
@@ -25,13 +28,33 @@ impl ReceivedImage {
         if let Some(url) = NSURL::URLFromPasteboard(pasteboard).filter(|url| url.isFileURL()) {
             return Self::from_url(&url);
         }
-        let types = pasteboard.types().map(|types| types.to_vec()).unwrap_or_default();
-        let converted = types.into_iter().filter(|kind| is_image(kind));
+        let converted = types_of(pasteboard)
+            .into_iter()
+            .filter(|kind| is_image(kind));
         exact_types()
             .into_iter()
             .chain(converted)
             .find_map(|kind| pasteboard.dataForType(&kind))
             .map(|data| ReceivedImage::Data(data.to_vec()))
+    }
+
+    /// Whether a drag or the clipboard brings an image, a file or image data, looking only at the
+    /// types it offers. A file that is no image is offered too: Extrair explains it.
+    pub fn is_offered_by(pasteboard: &NSPasteboard) -> bool {
+        // SAFETY: a constant of AppKit.
+        let file = unsafe { NSPasteboardTypeFileURL };
+        types_of(pasteboard)
+            .iter()
+            .any(|kind| &**kind == file || is_image(kind))
+    }
+
+    /// What a view that takes dragged images registers for: files and what NSImage reads.
+    pub fn dragged_types() -> Retained<NSArray<NSPasteboardType>> {
+        // SAFETY: a constant of AppKit.
+        let file = unsafe { NSPasteboardTypeFileURL };
+        let mut types = vec![file.retain()];
+        types.extend(NSImage::imageTypes().to_vec());
+        NSArray::from_retained_slice(&types)
     }
 
     /// The file at a file URL, as «Abrir com» and the Dock give it.
@@ -48,6 +71,13 @@ impl ReceivedImage {
             ReceivedImage::Data(data) => Ok(data),
         }
     }
+}
+
+fn types_of(pasteboard: &NSPasteboard) -> Vec<Retained<NSPasteboardType>> {
+    pasteboard
+        .types()
+        .map(|types| types.to_vec())
+        .unwrap_or_default()
 }
 
 /// The types whose data is the image as it was written, PNG before JPEG.

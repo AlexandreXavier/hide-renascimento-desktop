@@ -1,32 +1,36 @@
 //! Extrair: the message a cover image carries. An image goes in, with ⌘O or «Escolher imagem…»,
+//! dragged onto the section, pasted with ⌘V, dropped on the Dock icon or opened with «Abrir com»,
 //! and the message, or the reason there is none, comes out. Nothing is asked in between.
 //!
 //! The image is read and extracted on a thread of its own, so the window keeps responding; the
 //! result comes back to the main thread, where only the newest image's is shown.
 
 use std::cell::Cell;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use dispatch2::{DispatchQueue, MainThreadBound};
 use hide_core::{Hide, HideError};
 use hide_macos::ImageIODecoder;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, Sel};
+use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{
-    AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class,
-    msg_send, sel,
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message,
+    define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-    NSAccessibility, NSButton, NSColor, NSFont, NSImage, NSImageScaling, NSImageView,
-    NSLayoutAttribute, NSMenuItem, NSModalResponseOK, NSOpenPanel, NSPasteboard,
-    NSPasteboardTypeString, NSProgressIndicator, NSProgressIndicatorStyle, NSResponder,
-    NSScrollView, NSSharingServicePicker, NSStackView, NSStackViewDistribution, NSTextField,
-    NSTextView, NSUserInterfaceLayoutOrientation, NSView,
+    NSAccessibility, NSButton, NSColor, NSDragOperation, NSDraggingDestination, NSDraggingInfo,
+    NSFont, NSImage, NSImageScaling, NSImageView, NSLayoutAttribute, NSMenuItem, NSModalResponseOK,
+    NSOpenPanel, NSPasteboard, NSPasteboardTypeString, NSProgressIndicator,
+    NSProgressIndicatorStyle, NSResponder, NSScrollView, NSSharingServicePicker, NSStackView,
+    NSStackViewDistribution, NSText, NSTextField, NSTextView, NSUserInterfaceLayoutOrientation,
+    NSView,
 };
-use objc2_foundation::{NSArray, NSData, NSEdgeInsets, NSObject, NSRect, NSRectEdge, NSString};
+use objc2_foundation::{
+    NSArray, NSData, NSEdgeInsets, NSObject, NSObjectProtocol, NSRect, NSRectEdge, NSString,
+};
 use objc2_uniform_type_identifiers::{UTTypeJPEG, UTTypePNG};
 
+use crate::ReceivedImage;
 use crate::explanation::explanation;
 use crate::text::tr;
 
@@ -94,9 +98,77 @@ define_class!(
             picker.showRelativeToRect_ofView_preferredEdge(button.bounds(), button, NSRectEdge::MinY);
         }
 
+        /// Editar → Colar (⌘V): the image on the clipboard is extracted.
+        #[unsafe(method(paste:))]
+        fn paste(&self, _sender: Option<&AnyObject>) {
+            if let Some(image) = ReceivedImage::from_pasteboard(&NSPasteboard::generalPasteboard()) {
+                self.receive(image);
+            }
+        }
+
         #[unsafe(method(validateMenuItem:))]
-        fn validate_menu_item(&self, _item: &NSMenuItem) -> bool {
-            true
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            match item.action() {
+                Some(action) if action == sel!(paste:) => {
+                    ReceivedImage::is_offered_by(&NSPasteboard::generalPasteboard())
+                }
+                _ => true,
+            }
+        }
+    }
+
+    unsafe impl NSObjectProtocol for ExtractView {}
+
+    /// An image dragged onto the section, from Finder, WhatsApp or any other app.
+    unsafe impl NSDraggingDestination for ExtractView {
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            if ReceivedImage::is_offered_by(&sender.draggingPasteboard()) {
+                NSDragOperation::Copy
+            } else {
+                NSDragOperation::None
+            }
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag_operation(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            let image = ReceivedImage::from_pasteboard(&sender.draggingPasteboard());
+            let received = image.is_some();
+            if let Some(image) = image {
+                self.receive(image);
+            }
+            received
+        }
+    }
+);
+
+define_class!(
+    /// The message's text: selectable, never edited. ⌘V goes on to Extrair, for a new image,
+    /// even while the text is selected.
+    #[unsafe(super(NSTextView, NSText, NSView, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "HIDEMessageTextView"]
+    struct MessageTextView;
+
+    impl MessageTextView {
+        #[unsafe(method(paste:))]
+        fn paste(&self, sender: Option<&AnyObject>) {
+            // SAFETY: paste: takes the sender; a responder that does not answer it is skipped.
+            unsafe {
+                if let Some(next) = self.nextResponder() {
+                    next.tryToPerform_with(sel!(paste:), sender);
+                }
+            }
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            if item.action() == Some(sel!(paste:)) {
+                ReceivedImage::is_offered_by(&NSPasteboard::generalPasteboard())
+            } else {
+                // SAFETY: NSTextView validates its own items.
+                unsafe { msg_send![super(self), validateMenuItem: item] }
+            }
         }
     }
 );
@@ -118,11 +190,16 @@ impl ExtractView {
         let status = NSTextField::wrappingLabelWithString(&NSString::new(), mtm);
         status.setSelectable(true);
 
-        let scroll: Retained<NSScrollView> = NSTextView::scrollableTextView(mtm);
-        let text = scroll
+        // SAFETY: the factory makes a text view of the class it is sent to, in a scroll view.
+        let scroll: Retained<NSScrollView> =
+            unsafe { msg_send![MessageTextView::class(), scrollableTextView] };
+        let text: Retained<NSTextView> = scroll
             .documentView()
-            .and_then(|view| view.downcast::<NSTextView>().ok())
-            .expect("a scrollable text view holds a text view");
+            .and_then(|view| view.downcast::<MessageTextView>().ok())
+            .map(Retained::into_super)
+            .expect("a scrollable text view holds a message text view");
+        // A dragged image goes to the section, not into the text.
+        text.unregisterDraggedTypes();
         text.setEditable(false);
         text.setSelectable(true);
         text.setFont(Some(&NSFont::systemFontOfSize(NSFont::systemFontSize())));
@@ -219,6 +296,7 @@ impl ExtractView {
         });
         this.addSubview(&columns);
         pin(&columns, &this);
+        this.registerForDraggedTypes(&ReceivedImage::dragged_types());
 
         this.show(Outcome::Waiting);
         this
@@ -232,13 +310,13 @@ impl ExtractView {
         if panel.runModal() != NSModalResponseOK {
             return;
         }
-        if let Some(path) = panel.URL().and_then(|url| url.path()) {
-            self.extract(PathBuf::from(path.to_string()));
+        if let Some(image) = panel.URL().and_then(|url| ReceivedImage::from_url(&url)) {
+            self.receive(image);
         }
     }
 
-    /// Reads and extracts the file off the main thread. A newer image replaces this one.
-    fn extract(&self, path: PathBuf) {
+    /// Reads and extracts the image off the main thread. A newer image replaces this one.
+    pub(crate) fn receive(&self, image: ReceivedImage) {
         let mtm = self.mtm();
         let generation = self.ivars().generation.get() + 1;
         self.ivars().generation.set(generation);
@@ -249,7 +327,7 @@ impl ExtractView {
         let this = Arc::new(MainThreadBound::new(self.retain(), mtm));
         let hide = self.ivars().hide.clone();
         std::thread::spawn(move || {
-            let Ok(file) = std::fs::read(&path) else {
+            let Ok(file) = image.read() else {
                 on_main(&this, generation, |view| {
                     // The file never reached the engine.
                     view.show(Outcome::Failed(HideError::InvalidImage));

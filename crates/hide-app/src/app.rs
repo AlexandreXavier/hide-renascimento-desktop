@@ -6,8 +6,9 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, available, define_class, msg_send};
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
-use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol};
+use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
 
+use crate::ReceivedImage;
 use crate::menu;
 use crate::window::MainWindowController;
 
@@ -26,20 +27,41 @@ define_class!(
     unsafe impl NSObjectProtocol for AppDelegate {}
 
     unsafe impl NSApplicationDelegate for AppDelegate {
+        /// The window is made before launching ends: an image opened with «Abrir com» or dropped
+        /// on the Dock icon while the app was closed arrives before applicationDidFinishLaunching:.
+        #[unsafe(method(applicationWillFinishLaunching:))]
+        fn will_finish_launching(&self, _notification: &NSNotification) {
+            let mtm = self.mtm();
+            menu::install(mtm);
+            let _ = self.ivars().window.set(MainWindowController::new(mtm));
+        }
+
         #[unsafe(method(applicationDidFinishLaunching:))]
         fn did_finish_launching(&self, _notification: &NSNotification) {
             let mtm = self.mtm();
-            menu::install(mtm);
-            let window = MainWindowController::new(mtm);
-            // SAFETY: a nil sender is allowed.
-            unsafe { window.showWindow(None) };
-            let _ = self.ivars().window.set(window);
+            if let Some(window) = self.ivars().window.get() {
+                // SAFETY: a nil sender is allowed.
+                unsafe { window.showWindow(None) };
+            }
             let app = NSApplication::sharedApplication(mtm);
             if available!(macos = 14.0) {
                 app.activate();
             } else {
                 #[allow(deprecated)]
                 app.activateIgnoringOtherApps(true);
+            }
+        }
+
+        /// «Abrir com → HIDE» in Finder, or images dropped on the Dock icon: the app declares itself
+        /// a viewer of PNG and JPEG (Config/Info.plist). The first image goes to Extrair.
+        #[unsafe(method(application:openURLs:))]
+        fn open_urls(&self, _app: &NSApplication, urls: &NSArray<NSURL>) {
+            let image = urls
+                .to_vec()
+                .iter()
+                .find_map(|url| ReceivedImage::from_url(url));
+            if let (Some(image), Some(window)) = (image, self.ivars().window.get()) {
+                window.receive(image);
             }
         }
 

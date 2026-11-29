@@ -47,6 +47,17 @@ app_is_universal() {
   [ "$version" = "12.0" ] && [ "$id" = "uk.hideapp.hide" ]
 }
 
+# «Abrir com» and the Dock: the app views PNG and JPEG, and never takes them over as their default app.
+app_views_png_and_jpeg() {
+  local plist="$derived/Build/Products/Release/HIDE.app/Contents/Info.plist"
+  local types role rank
+  types=$(plutil -extract CFBundleDocumentTypes.0.LSItemContentTypes json -o - "$plist")
+  role=$(plutil -extract CFBundleDocumentTypes.0.CFBundleTypeRole raw "$plist")
+  rank=$(plutil -extract CFBundleDocumentTypes.0.LSHandlerRank raw "$plist")
+  echo "documents: $role ($rank) of $types"
+  [ "$types" = '["public.png","public.jpeg"]' ] && [ "$role" = Viewer ] && [ "$rank" = Alternate ]
+}
+
 cd "$root"
 : > "$log"
 echo "log: $log"
@@ -59,7 +70,8 @@ case "$target" in
   build)
     run xcodebuild build-for-testing -project "$root/HIDE.xcodeproj" -scheme HIDE -configuration Release \
       -destination "generic/platform=macOS" -derivedDataPath "$derived" "$@"
-    app_is_universal ;;
+    app_is_universal
+    app_views_png_and_jpeg ;;
   ui)
     run xcodebuild test -project "$root/HIDE.xcodeproj" -scheme HIDE \
       -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$derived" "$@" ;;
