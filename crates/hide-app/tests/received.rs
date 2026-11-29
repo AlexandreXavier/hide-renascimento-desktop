@@ -1,0 +1,126 @@
+//! An image dragged or pasted into the window, as the pasteboard brings it: the file itself or its
+//! PNG or JPEG data, and the converted image only when there is no other.
+//!
+//! Each test writes to a pasteboard of its own, as the app it came from would, never to the one
+//! the person copies with.
+
+use std::path::PathBuf;
+
+use hide_app::ReceivedImage;
+use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
+use objc2_app_kit::{
+    NSPasteboard, NSPasteboardItem, NSPasteboardTypeFileURL, NSPasteboardTypePNG,
+    NSPasteboardTypeTIFF, NSPasteboardWriting,
+};
+use objc2_foundation::{NSArray, NSData, NSString, NSURL};
+
+/// A pasteboard of its own, with one item holding `data` for each type.
+fn pasteboard(data: &[(&NSString, &[u8])]) -> Retained<NSPasteboard> {
+    let pasteboard = NSPasteboard::pasteboardWithUniqueName();
+    pasteboard.clearContents();
+    let item = NSPasteboardItem::new();
+    for (kind, bytes) in data {
+        item.setData_forType(&NSData::with_bytes(bytes), kind);
+    }
+    let items = NSArray::from_retained_slice(&[ProtocolObject::<dyn NSPasteboardWriting>::from_retained(item)]);
+    assert!(pasteboard.writeObjects(&items));
+    pasteboard
+}
+
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../hide-macos/tests/fixtures/web")
+        .join(name)
+        .canonicalize()
+        .unwrap()
+}
+
+fn file_url(path: &PathBuf) -> Vec<u8> {
+    let url = NSURL::fileURLWithPath(&NSString::from_str(path.to_str().unwrap()));
+    url.absoluteString().unwrap().to_string().into_bytes()
+}
+
+/// What Finder puts when a file is dragged or copied: the file and its icon.
+#[test]
+fn a_file_from_finder_is_read_as_the_file_not_its_icon() {
+    let path = fixture("aberta.png");
+    // SAFETY: constants of AppKit.
+    let (url, tiff) = unsafe { (NSPasteboardTypeFileURL, NSPasteboardTypeTIFF) };
+    let pasteboard = pasteboard(&[(url, &file_url(&path)), (tiff, b"II*\0icon")]);
+
+    assert_eq!(
+        ReceivedImage::from_pasteboard(&pasteboard),
+        Some(ReceivedImage::File(path))
+    );
+}
+
+/// What an app that copies an image puts: the converted TIFF first, its PNG after.
+#[test]
+fn the_png_data_is_read_rather_than_the_converted_image() {
+    // SAFETY: constants of AppKit.
+    let (tiff, png) = unsafe { (NSPasteboardTypeTIFF, NSPasteboardTypePNG) };
+    let pasteboard = pasteboard(&[(tiff, b"II*\0converted"), (png, b"\x89PNG original")]);
+
+    assert_eq!(
+        ReceivedImage::from_pasteboard(&pasteboard),
+        Some(ReceivedImage::Data(b"\x89PNG original".to_vec()))
+    );
+}
+
+/// What a photo copied from a conversation may put: the JPEG as it was sent, and a TIFF.
+#[test]
+fn the_jpeg_data_is_read_rather_than_the_converted_image() {
+    // SAFETY: a constant of AppKit.
+    let tiff = unsafe { NSPasteboardTypeTIFF };
+    let jpeg = NSString::from_str("public.jpeg");
+    let pasteboard = pasteboard(&[(tiff, b"II*\0converted"), (&jpeg, b"\xff\xd8 as sent")]);
+
+    assert_eq!(
+        ReceivedImage::from_pasteboard(&pasteboard),
+        Some(ReceivedImage::Data(b"\xff\xd8 as sent".to_vec()))
+    );
+}
+
+/// What an app that only gives a converted image puts. Extrair explains it is no PNG or JPEG;
+/// Ocultar can still take it as a cover.
+#[test]
+fn the_converted_image_is_read_when_there_is_no_other() {
+    // SAFETY: a constant of AppKit.
+    let tiff = unsafe { NSPasteboardTypeTIFF };
+    let text = NSString::from_str("public.utf8-plain-text");
+    let pasteboard = pasteboard(&[(&text, b"a caption"), (tiff, b"II*\0converted")]);
+
+    assert_eq!(
+        ReceivedImage::from_pasteboard(&pasteboard),
+        Some(ReceivedImage::Data(b"II*\0converted".to_vec()))
+    );
+}
+
+#[test]
+fn text_alone_brings_no_image() {
+    let text = NSString::from_str("public.utf8-plain-text");
+    let pasteboard = pasteboard(&[(&text, b"a link to a contact")]);
+
+    assert_eq!(ReceivedImage::from_pasteboard(&pasteboard), None);
+}
+
+#[test]
+fn a_received_file_is_read_as_it_is_on_disk() {
+    let path = fixture("aberta-recomprimida.jpg");
+    let on_disk = std::fs::read(&path).unwrap();
+
+    assert_eq!(ReceivedImage::File(path).read().unwrap(), on_disk);
+    assert_eq!(
+        ReceivedImage::Data(b"\xff\xd8 as sent".to_vec())
+            .read()
+            .unwrap(),
+        b"\xff\xd8 as sent"
+    );
+}
+
+#[test]
+fn a_file_that_is_gone_cannot_be_read() {
+    let gone = fixture("aberta.png").with_file_name("apagada.png");
+    assert!(ReceivedImage::File(gone).read().is_err());
+}

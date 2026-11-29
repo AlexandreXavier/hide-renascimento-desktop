@@ -4,6 +4,7 @@
 //! - `menu`: the menu bar.
 //! - `window`: the one window, with the sections in the toolbar.
 //! - `sections`: one module per section, each giving the root view of its section.
+//! - `received`: an image dragged in, pasted, dropped on the Dock or opened with «Abrir com».
 //! - `explanation`: the text of each error of the engine.
 //! - `text`: `tr("…")`, the texts from HIDE/Localizable.xcstrings.
 //!
@@ -12,10 +13,12 @@
 mod app;
 mod explanation;
 mod menu;
+mod received;
 mod section;
 mod sections;
 mod text;
 mod window;
 
 pub use app::hide_main;
+pub use received::ReceivedImage;
 pub use section::Section;
