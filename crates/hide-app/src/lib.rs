@@ -4,11 +4,13 @@
 //! - `menu`: the menu bar.
 //! - `window`: the one window, with the sections in the toolbar.
 //! - `sections`: one module per section, each giving the root view of its section.
+//! - `explanation`: the text of each error of the engine.
 //! - `text`: `tr("…")`, the texts from HIDE/Localizable.xcstrings.
 //!
 //! AppKit runs only on the main thread; `MainThreadMarker` makes the compiler hold to that.
 
 mod app;
+mod explanation;
 mod menu;
 mod section;
 mod sections;

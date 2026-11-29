@@ -3,13 +3,13 @@
 use std::cell::OnceCell;
 
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAccessibility, NSBackingStoreType, NSMenuItem, NSResponder, NSSegmentSwitchTracking,
     NSSegmentedControl, NSTabView, NSTabViewItem, NSTabViewType, NSToolbar, NSToolbarDelegate,
-    NSToolbarItem, NSToolbarItemIdentifier, NSWindow, NSWindowController, NSWindowStyleMask,
-    NSWindowToolbarStyle,
+    NSToolbarItem, NSToolbarItemIdentifier, NSView, NSWindow, NSWindowController,
+    NSWindowStyleMask, NSWindowToolbarStyle,
 };
 use objc2_foundation::{
     NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
@@ -52,6 +52,25 @@ define_class!(
             };
             if let Some(section) = Section::at(index) {
                 self.show(section);
+            }
+        }
+
+        /// Ficheiro → Abrir… (⌘O) goes to the section shown, when it opens images.
+        #[unsafe(method(openDocument:))]
+        fn open_document(&self, sender: Option<&AnyObject>) {
+            if let Some(view) = self.shown_view_answering(sel!(openDocument:)) {
+                // SAFETY: the view answers openDocument:, which takes the sender.
+                let () = unsafe { msg_send![&*view, openDocument: sender] };
+            }
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            match item.action() {
+                Some(action) if action == sel!(openDocument:) => {
+                    self.shown_view_answering(action).is_some()
+                }
+                _ => true,
             }
         }
     }
@@ -154,6 +173,17 @@ impl MainWindowController {
         );
         item.setView(Some(&control));
         item
+    }
+
+    /// The root view of the section shown, if it answers `action`.
+    fn shown_view_answering(&self, action: Sel) -> Option<Retained<NSView>> {
+        let view = self
+            .ivars()
+            .tabs
+            .get()?
+            .selectedTabViewItem()?
+            .view(self.mtm())?;
+        view.respondsToSelector(action).then_some(view)
     }
 
     fn show(&self, section: Section) {

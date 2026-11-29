@@ -32,25 +32,44 @@ fn rust_files(dir: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
-/// The literal of each `tr("…")` in the code of the crate's sources (comments left out).
+/// The literal of each `tr("…")` in the code of the crate's sources (comments left out), also
+/// when rustfmt puts a long literal on the line after `tr(`.
 fn keys_in_sources() -> Vec<String> {
     let mut files = Vec::new();
     rust_files(&crate_dir().join("src"), &mut files);
     let mut keys = Vec::new();
     for file in files {
         let source = fs::read_to_string(&file).unwrap();
-        let code = source.lines().filter(|l| !l.trim_start().starts_with("//"));
-        for line in code {
-            for (i, opening) in line.match_indices("tr(\"") {
-                let rest = &line[i + opening.len()..];
-                let end = rest
-                    .find('"')
-                    .expect("a tr(\"…\") literal ends on its line");
-                keys.push(rest[..end].to_string());
+        let code: Vec<&str> = source
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect();
+        let code = code.join("\n");
+        for (i, opening) in code.match_indices("tr(") {
+            let before = code[..i].chars().next_back();
+            if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                continue;
             }
+            let rest = code[i + opening.len()..].trim_start();
+            let Some(rest) = rest.strip_prefix('"') else {
+                continue;
+            };
+            let end = rest.find('"').expect("a tr(\"…\") literal ends");
+            keys.push(rest[..end].to_string());
         }
     }
     keys
+}
+
+#[test]
+fn the_keys_are_found_in_the_code() {
+    let keys = keys_in_sources();
+    assert!(keys.iter().any(|k| k == "Copiar"));
+    // A literal that rustfmt moved to the line after `tr(`.
+    assert!(
+        keys.iter()
+            .any(|k| k.starts_with("Esta mensagem não é para si"))
+    );
 }
 
 fn missing_translations(catalog: &Value, key: &str) -> Vec<&'static str> {

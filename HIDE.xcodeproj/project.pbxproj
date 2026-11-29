@@ -312,6 +312,12 @@
 					Foundation,
 					"-framework",
 					CoreFoundation,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					ImageIO,
+					"-framework",
+					UniformTypeIdentifiers,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = uk.hideapp.hide;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -346,6 +352,12 @@
 					Foundation,
 					"-framework",
 					CoreFoundation,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					ImageIO,
+					"-framework",
+					UniformTypeIdentifiers,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = uk.hideapp.hide;
 				PRODUCT_NAME = "$(TARGET_NAME)";

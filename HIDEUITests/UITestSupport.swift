@@ -16,6 +16,28 @@ extension XCUIApplication {
     var sections: XCUIElement {
         radioGroups["sections"]
     }
+
+    /// Chooses `file` with Ficheiro → Abrir… (⌘O): in the open panel, ⌘⇧G takes the path.
+    @MainActor
+    func choose(file: URL) {
+        typeKey("o", modifierFlags: .command)
+        let panel = sheets.firstMatch.exists ? sheets.firstMatch : dialogs.firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the open panel appears")
+        typeKey("g", modifierFlags: [.command, .shift])
+        let path = panel.comboBoxes.firstMatch.exists ? panel.comboBoxes.firstMatch : panel.textFields.firstMatch
+        XCTAssertTrue(path.waitForExistence(timeout: 10), "the panel asks for a path")
+        path.typeText(file.path + "\r")
+        typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 10), "the open panel closes")
+    }
+
+    /// The text of the message Extrair shows, once it is there.
+    @MainActor
+    func extractedMessage(timeout: TimeInterval = 10) -> String? {
+        let message = textViews["mensagem-extraida"]
+        guard message.waitForExistence(timeout: timeout) else { return nil }
+        return message.value as? String
+    }
 }
 
 extension XCUIElement {
