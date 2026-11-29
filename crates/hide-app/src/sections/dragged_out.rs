@@ -23,10 +23,17 @@ use objc2_foundation::{
     NSArray, NSData, NSError, NSObject, NSObjectProtocol, NSPoint, NSString, NSURL,
 };
 
+/// What is dragged out: the PNG of the result shown, and the name it gets where it is dropped.
+#[derive(Clone, Debug)]
+pub(super) struct DraggedPng {
+    pub(super) png: Vec<u8>,
+    pub(super) name: String,
+}
+
 #[derive(Default)]
 pub(super) struct ViewIvars {
-    /// The PNG of the result shown, and the name it gets where it is dropped.
-    png: RefCell<Option<(Vec<u8>, String)>>,
+    /// What is dragged out; `None` while no result is shown.
+    png: RefCell<Option<DraggedPng>>,
     /// What to do once a destination took the image.
     on_dragged_out: OnceCell<Box<dyn Fn()>>,
     /// The promise of the drag under way, kept until the destination has written it.
@@ -94,8 +101,8 @@ impl ResultImageView {
         unsafe { msg_send![super(this), init] }
     }
 
-    /// The PNG dragged out, named `name` where it is dropped; `None` while no result is shown.
-    pub(super) fn set_png(&self, png: Option<(Vec<u8>, String)>) {
+    /// What is dragged out; `None` while no result is shown.
+    pub(super) fn set_png(&self, png: Option<DraggedPng>) {
         self.ivars().png.replace(png);
         self.ivars().promise.replace(None);
     }
@@ -106,12 +113,12 @@ impl ResultImageView {
     }
 
     fn begin_drag(&self, event: &NSEvent) {
-        let Some((png, name)) = self.ivars().png.borrow().clone() else {
+        let Some(dragged) = self.ivars().png.borrow().clone() else {
             return;
         };
         // The window does not come forward for a drag.
         NSApplication::sharedApplication(self.mtm()).preventWindowOrdering();
-        let promise = ResultPromise::new(png, name);
+        let promise = ResultPromise::new(dragged);
         let item = NSDraggingItem::initWithPasteboardWriter(
             NSDraggingItem::alloc(),
             ProtocolObject::<dyn NSPasteboardWriting>::from_ref(&*promise),
@@ -133,16 +140,11 @@ impl ResultImageView {
     }
 }
 
-pub(super) struct PromiseIvars {
-    png: Vec<u8>,
-    name: String,
-}
-
 define_class!(
     /// The file promised to where the result is dropped, with the PNG's data beside it.
     #[unsafe(super(NSFilePromiseProvider, NSObject))]
     #[name = "HIDEResultPromise"]
-    #[ivars = PromiseIvars]
+    #[ivars = DraggedPng]
     pub(super) struct ResultPromise;
 
     unsafe impl NSObjectProtocol for ResultPromise {}
@@ -215,8 +217,8 @@ define_class!(
 );
 
 impl ResultPromise {
-    fn new(png: Vec<u8>, name: String) -> Retained<Self> {
-        let this = Self::alloc().set_ivars(PromiseIvars { png, name });
+    fn new(dragged: DraggedPng) -> Retained<Self> {
+        let this = Self::alloc().set_ivars(dragged);
         // SAFETY: init is NSFilePromiseProvider's initialiser.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         // SAFETY: a constant of AppKit, a UTI.

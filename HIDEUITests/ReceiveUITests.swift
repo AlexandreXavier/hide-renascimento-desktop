@@ -80,6 +80,19 @@ final class ReceiveUITests: XCTestCase {
         XCTAssertFalse(app.textViews["mensagem-extraida"].exists, "the earlier message is gone")
     }
 
+    /// Contactos takes no image: ⌘V brings it to Extrair, which extracts it.
+    func testAnImagePastedInContactosGoesToExtrair() throws {
+        try putOnClipboard([(.png, Self.data("aberta.png"))])
+        let app = XCUIApplication.hide()
+        XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
+        app.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(app.sections.radioButtons["Contactos"].isChosen)
+
+        app.typeKey("v", modifierFlags: .command)
+        XCTAssertEqual(app.extractedMessage(), Self.openMessage)
+        XCTAssertTrue(app.sections.radioButtons["Extrair"].isChosen)
+    }
+
     // MARK: «Abrir com» and the Dock
 
     func testAnImageOpenedWithHIDEWhileItIsOpenGoesToExtrair() async throws {

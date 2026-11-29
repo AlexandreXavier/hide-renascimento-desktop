@@ -10,7 +10,7 @@ use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSUR
 
 use crate::menu;
 use crate::window::MainWindowController;
-use crate::{ReceivedImage, Sharing};
+use crate::{Dropped, ReceivedImage, Sharing};
 
 #[derive(Default)]
 pub(crate) struct Ivars {
@@ -32,8 +32,9 @@ define_class!(
         #[unsafe(method(applicationWillFinishLaunching:))]
         fn will_finish_launching(&self, _notification: &NSNotification) {
             let mtm = self.mtm();
-            // A copy shared before a crash is not kept.
+            // A copy shared, or a file received, before a crash is not kept.
             Sharing::discard_left_over();
+            Dropped::discard_left_over();
             menu::install(mtm);
             let _ = self.ivars().window.set(MainWindowController::new(mtm));
         }
@@ -67,10 +68,11 @@ define_class!(
             }
         }
 
-        /// No copy of an image shared stays behind.
+        /// No copy of an image shared or received stays behind.
         #[unsafe(method(applicationWillTerminate:))]
         fn will_terminate(&self, _notification: &NSNotification) {
             Sharing::discard_left_over();
+            Dropped::discard_left_over();
         }
 
         #[unsafe(method(applicationShouldTerminateAfterLastWindowClosed:))]

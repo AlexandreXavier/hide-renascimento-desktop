@@ -4,35 +4,36 @@
 //!
 //! The image is read and extracted on a thread of its own, so the window keeps responding; the
 //! result comes back to the main thread, where only the newest image's is shown.
+//!
+//! A drop is read as in Ocultar ([`Dropped`]): the file itself, else the file an app promises (a
+//! photo dragged from WhatsApp or Fotografias), else the image's data.
 
 use std::cell::Cell;
 use std::sync::Arc;
 
-use dispatch2::{DispatchQueue, MainThreadBound};
 use hide_core::{Hide, HideError};
 use hide_macos::ImageIODecoder;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, ProtocolObject, Sel};
+use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{
-    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message,
-    define_class, msg_send, sel,
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class,
+    msg_send, sel,
 };
 use objc2_app_kit::{
     NSAccessibility, NSButton, NSColor, NSDragOperation, NSDraggingDestination, NSDraggingInfo,
-    NSFont, NSImage, NSImageScaling, NSImageView, NSLayoutAttribute, NSMenuItem, NSModalResponseOK,
-    NSOpenPanel, NSPasteboard, NSPasteboardTypeString, NSProgressIndicator,
-    NSProgressIndicatorStyle, NSResponder, NSScrollView, NSSharingServicePicker, NSStackView,
-    NSStackViewDistribution, NSText, NSTextField, NSTextView, NSUserInterfaceLayoutOrientation,
-    NSView,
+    NSFont, NSImageScaling, NSImageView, NSLayoutAttribute, NSMenuItem, NSModalResponseOK,
+    NSOpenPanel, NSPasteboard, NSPasteboardTypeString, NSProgressIndicator, NSResponder,
+    NSScrollView, NSSharingServicePicker, NSStackView, NSText, NSTextField, NSTextView,
+    NSUserInterfaceLayoutOrientation, NSView,
 };
-use objc2_foundation::{
-    NSArray, NSData, NSEdgeInsets, NSObject, NSObjectProtocol, NSRect, NSRectEdge, NSString,
-};
+use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSRect, NSRectEdge, NSString};
 use objc2_uniform_type_identifiers::{UTTypeJPEG, UTTypePNG};
 
-use crate::ReceivedImage;
+use super::background::{Answers, Bound};
+use super::controls::{animate, button, columns, image, image_box, pin, spinner, stack};
 use crate::explanation::explanation;
 use crate::text::tr;
+use crate::{Arrival, Dropped, ReceivedImage};
 
 /// The accessibility identifier of the message's text, as on the iPhone, for the UI tests.
 const MESSAGE_IDENTIFIER: &str = "mensagem-extraida";
@@ -102,7 +103,7 @@ define_class!(
         #[unsafe(method(paste:))]
         fn paste(&self, _sender: Option<&AnyObject>) {
             if let Some(image) = ReceivedImage::from_pasteboard(&NSPasteboard::generalPasteboard()) {
-                self.receive(image);
+                self.receive(image.into());
             }
         }
 
@@ -119,11 +120,11 @@ define_class!(
 
     unsafe impl NSObjectProtocol for ExtractView {}
 
-    /// An image dragged onto the section, from Finder, WhatsApp or any other app.
+    /// An image dragged onto the section, from Finder, WhatsApp, Fotografias or any other app.
     unsafe impl NSDraggingDestination for ExtractView {
         #[unsafe(method(draggingEntered:))]
         fn dragging_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
-            if ReceivedImage::is_offered_by(&sender.draggingPasteboard()) {
+            if Dropped::is_offered_by(&sender.draggingPasteboard()) {
                 NSDragOperation::Copy
             } else {
                 NSDragOperation::None
@@ -132,12 +133,13 @@ define_class!(
 
         #[unsafe(method(performDragOperation:))]
         fn perform_drag_operation(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
-            let image = ReceivedImage::from_pasteboard(&sender.draggingPasteboard());
-            let received = image.is_some();
-            if let Some(image) = image {
-                self.receive(image);
+            match Dropped::from_pasteboard(&sender.draggingPasteboard()) {
+                Some(dropped) => {
+                    self.receive(dropped.receive());
+                    true
+                }
+                None => false,
             }
-            received
         }
     }
 );
@@ -173,6 +175,14 @@ define_class!(
     }
 );
 
+impl Answers for ExtractView {
+    type Ticket = u64;
+
+    fn is_current(&self, generation: &u64) -> bool {
+        self.ivars().generation.get() == *generation
+    }
+}
+
 pub(super) fn view(mtm: MainThreadMarker) -> Retained<NSView> {
     Retained::into_super(ExtractView::new(mtm))
 }
@@ -184,9 +194,7 @@ impl ExtractView {
         image.setAccessibilityLabel(Some(&tr("Imagem escolhida")));
         image.setHidden(true);
 
-        let spinner = NSProgressIndicator::new(mtm);
-        spinner.setStyle(NSProgressIndicatorStyle::Spinning);
-        spinner.setDisplayedWhenStopped(false);
+        let spinner = spinner(mtm);
         let status = NSTextField::wrappingLabelWithString(&NSString::new(), mtm);
         status.setSelectable(true);
 
@@ -253,15 +261,7 @@ impl ExtractView {
             NSUserInterfaceLayoutOrientation::Vertical,
             mtm,
         );
-        for constraint in [
-            ivars
-                .image
-                .widthAnchor()
-                .constraintEqualToAnchor(&chosen.widthAnchor()),
-            ivars.image.heightAnchor().constraintEqualToConstant(240.0),
-        ] {
-            constraint.setActive(true);
-        }
+        image_box(&ivars.image, &chosen);
         let status_row = stack(
             &[&ivars.spinner, &ivars.status],
             NSUserInterfaceLayoutOrientation::Horizontal,
@@ -279,24 +279,12 @@ impl ExtractView {
             .constraintEqualToAnchor(&outcome.widthAnchor())
             .setActive(true);
 
-        // The image on one side and what it carries on the other, as on a wide iPad.
-        let columns = stack(
-            &[&chosen, &outcome],
-            NSUserInterfaceLayoutOrientation::Horizontal,
-            mtm,
-        );
-        columns.setDistribution(NSStackViewDistribution::FillEqually);
-        columns.setAlignment(NSLayoutAttribute::Top);
-        columns.setSpacing(24.0);
-        columns.setEdgeInsets(NSEdgeInsets {
-            top: 20.0,
-            left: 20.0,
-            bottom: 20.0,
-            right: 20.0,
-        });
-        this.addSubview(&columns);
-        pin(&columns, &this);
-        this.registerForDraggedTypes(&ReceivedImage::dragged_types());
+        // The image on one side and what it carries on the other.
+        let row = stack(&[], NSUserInterfaceLayoutOrientation::Horizontal, mtm);
+        columns(&row, &[&chosen, &outcome]);
+        this.addSubview(&row);
+        pin(&row, &this);
+        this.registerForDraggedTypes(&Dropped::dragged_types());
 
         this.show(Outcome::Waiting);
         this
@@ -311,24 +299,23 @@ impl ExtractView {
             return;
         }
         if let Some(image) = panel.URL().and_then(|url| ReceivedImage::from_url(&url)) {
-            self.receive(image);
+            self.receive(image.into());
         }
     }
 
     /// Reads and extracts the image off the main thread. A newer image replaces this one.
-    pub(crate) fn receive(&self, image: ReceivedImage) {
-        let mtm = self.mtm();
+    pub(crate) fn receive(&self, arrival: Arrival) {
         let generation = self.ivars().generation.get() + 1;
         self.ivars().generation.set(generation);
         self.ivars().image.setImage(None);
         self.ivars().image.setHidden(true);
         self.show(Outcome::Extracting);
 
-        let this = Arc::new(MainThreadBound::new(self.retain(), mtm));
+        let this = Bound::new(self);
         let hide = self.ivars().hide.clone();
         std::thread::spawn(move || {
-            let Ok(file) = image.read() else {
-                on_main(&this, generation, |view| {
+            let Ok(file) = arrival.read() else {
+                this.on_main(generation, |view| {
                     // The file never reached the engine.
                     view.show(Outcome::Failed(HideError::InvalidImage));
                 });
@@ -336,18 +323,17 @@ impl ExtractView {
             };
             let file = Arc::new(file);
             let shown = Arc::clone(&file);
-            on_main(&this, generation, move |view| view.show_image(&shown));
+            this.on_main(generation, move |view| view.show_image(&shown));
             let outcome = match hide.extract(&file) {
                 Ok(message) => Outcome::Message(message.text),
                 Err(error) => Outcome::Failed(error),
             };
-            on_main(&this, generation, move |view| view.show(outcome));
+            this.on_main(generation, move |view| view.show(outcome));
         });
     }
 
     fn show_image(&self, file: &[u8]) {
-        let data = NSData::with_bytes(file);
-        let image = NSImage::initWithData(NSImage::alloc(), &data);
+        let image = image(file);
         self.ivars().image.setImage(image.as_deref());
         self.ivars().image.setHidden(image.is_none());
     }
@@ -370,16 +356,7 @@ impl ExtractView {
             .status
             .setStringValue(status.as_deref().unwrap_or(&NSString::new()));
         ivars.status.setHidden(status.is_none());
-        if matches!(outcome, Outcome::Extracting) {
-            // SAFETY: a nil sender is allowed.
-            unsafe { ivars.spinner.startAnimation(None) };
-        } else {
-            // SAFETY: a nil sender is allowed.
-            unsafe { ivars.spinner.stopAnimation(None) };
-        }
-        ivars
-            .spinner
-            .setHidden(!matches!(outcome, Outcome::Extracting));
+        animate(&ivars.spinner, matches!(outcome, Outcome::Extracting));
         if let Outcome::Message(text) = &outcome {
             // Verbatim: the text exactly as it was written.
             ivars.text.setString(&NSString::from_str(text));
@@ -390,53 +367,5 @@ impl ExtractView {
         ivars
             .message
             .setHidden(!matches!(outcome, Outcome::Message(_)));
-    }
-}
-
-/// Runs `work` on the main thread with the view, unless a newer image was chosen meanwhile.
-fn on_main(
-    view: &Arc<MainThreadBound<Retained<ExtractView>>>,
-    generation: u64,
-    work: impl FnOnce(&ExtractView) + Send + 'static,
-) {
-    let view = Arc::clone(view);
-    DispatchQueue::main().exec_async(move || {
-        let mtm = MainThreadMarker::new().expect("the main queue runs on the main thread");
-        let view = view.get(mtm);
-        if view.ivars().generation.get() == generation {
-            work(view);
-        }
-    });
-}
-
-fn button(title: &NSString, action: Sel, mtm: MainThreadMarker) -> Retained<NSButton> {
-    // SAFETY: the target is set by the caller to an object that answers `action`.
-    unsafe { NSButton::buttonWithTitle_target_action(title, None, Some(action), mtm) }
-}
-
-fn stack(
-    views: &[&NSView],
-    orientation: NSUserInterfaceLayoutOrientation,
-    mtm: MainThreadMarker,
-) -> Retained<NSStackView> {
-    let stack = NSStackView::stackViewWithViews(&NSArray::from_slice(views), mtm);
-    stack.setOrientation(orientation);
-    stack
-}
-
-/// `view` fills `container`.
-fn pin(view: &NSView, container: &NSView) {
-    view.setTranslatesAutoresizingMaskIntoConstraints(false);
-    for constraint in [
-        view.leadingAnchor()
-            .constraintEqualToAnchor(&container.leadingAnchor()),
-        view.trailingAnchor()
-            .constraintEqualToAnchor(&container.trailingAnchor()),
-        view.topAnchor()
-            .constraintEqualToAnchor(&container.topAnchor()),
-        view.bottomAnchor()
-            .constraintLessThanOrEqualToAnchor(&container.bottomAnchor()),
-    ] {
-        constraint.setActive(true);
     }
 }

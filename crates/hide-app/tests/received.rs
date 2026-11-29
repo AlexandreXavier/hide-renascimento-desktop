@@ -6,12 +6,12 @@
 
 use std::path::{Path, PathBuf};
 
-use hide_app::{Paste, ReceivedImage};
+use hide_app::{Dropped, Paste, ReceivedImage};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
-    NSPasteboard, NSPasteboardItem, NSPasteboardTypeFileURL, NSPasteboardTypePNG,
-    NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting,
+    NSFilePromiseProvider, NSPasteboard, NSPasteboardItem, NSPasteboardTypeFileURL,
+    NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting,
 };
 use objc2_foundation::{NSArray, NSData, NSString, NSURL};
 
@@ -27,6 +27,25 @@ fn pasteboard(data: &[(&NSString, &[u8])]) -> Retained<NSPasteboard> {
         NSArray::from_retained_slice(&[ProtocolObject::<dyn NSPasteboardWriting>::from_retained(
             item,
         )]);
+    assert!(pasteboard.writeObjects(&items));
+    pasteboard
+}
+
+/// A pasteboard of its own with what Fotografias or WhatsApp put when a photo is dragged: the
+/// promise of its file, and beside it `data` for each type (the converted image, say).
+fn promising(data: &[(&NSString, &[u8])]) -> Retained<NSPasteboard> {
+    let pasteboard = NSPasteboard::pasteboardWithUniqueName();
+    pasteboard.clearContents();
+    let promise = NSFilePromiseProvider::new();
+    promise.setFileType(&NSString::from_str("public.jpeg"));
+    let item = NSPasteboardItem::new();
+    for (kind, bytes) in data {
+        item.setData_forType(&NSData::with_bytes(bytes), kind);
+    }
+    let items = NSArray::from_retained_slice(&[
+        ProtocolObject::<dyn NSPasteboardWriting>::from_retained(promise),
+        ProtocolObject::<dyn NSPasteboardWriting>::from_retained(item),
+    ]);
     assert!(pasteboard.writeObjects(&items));
     pasteboard
 }
@@ -152,6 +171,71 @@ fn a_received_file_is_read_as_it_is_on_disk() {
 fn a_file_that_is_gone_cannot_be_read() {
     let gone = fixture("aberta.png").with_file_name("apagada.png");
     assert!(ReceivedImage::File(gone).read().is_err());
+}
+
+// A drop, in Extrair and in Ocultar alike: the file itself, else the file an app promises, else
+// the image's data.
+
+/// Fotografias and WhatsApp promise the photo's file, with a converted image beside it.
+#[test]
+fn a_promised_file_is_received_rather_than_the_converted_image() {
+    // SAFETY: a constant of AppKit.
+    let tiff = unsafe { NSPasteboardTypeTIFF };
+    let photos = promising(&[(tiff, b"II*\0converted")]);
+
+    assert!(Dropped::is_offered_by(&photos));
+    assert!(matches!(
+        Dropped::from_pasteboard(&photos),
+        Some(Dropped::Promise(_))
+    ));
+}
+
+#[test]
+fn the_file_itself_comes_before_a_promise() {
+    // SAFETY: a constant of AppKit.
+    let url = unsafe { NSPasteboardTypeFileURL };
+    let path = fixture("aberta.png");
+    let finder = promising(&[(url, &file_url(&path))]);
+
+    assert!(matches!(
+        Dropped::from_pasteboard(&finder),
+        Some(Dropped::Image(ReceivedImage::File(file))) if file == path
+    ));
+}
+
+#[test]
+fn without_a_promise_a_drop_is_the_image_the_pasteboard_brings() {
+    // SAFETY: constants of AppKit.
+    let (tiff, png) = unsafe { (NSPasteboardTypeTIFF, NSPasteboardTypePNG) };
+    let image = pasteboard(&[(tiff, b"II*\0converted"), (png, b"\x89PNG original")]);
+    let text = NSString::from_str("public.utf8-plain-text");
+
+    assert!(matches!(
+        Dropped::from_pasteboard(&image),
+        Some(Dropped::Image(ReceivedImage::Data(data))) if data == b"\x89PNG original"
+    ));
+    assert!(Dropped::from_pasteboard(&pasteboard(&[(&text, b"ok")])).is_none());
+    assert!(!Dropped::is_offered_by(&pasteboard(&[(&text, b"ok")])));
+}
+
+/// The views that take drops register for promises too.
+#[test]
+fn the_dragged_types_include_promises() {
+    let types: Vec<String> = Dropped::dragged_types()
+        .to_vec()
+        .iter()
+        .map(|kind| kind.to_string())
+        .collect();
+    let promises: Vec<String> = objc2_app_kit::NSFilePromiseReceiver::readableDraggedTypes()
+        .to_vec()
+        .iter()
+        .map(|kind| kind.to_string())
+        .collect();
+    assert!(
+        promises.iter().all(|kind| types.contains(kind)),
+        "{types:?}"
+    );
+    assert!(types.contains(&"public.file-url".to_owned()));
 }
 
 // What ⌘V (or a drop) does in Ocultar, where the message is written as well as the cover chosen.

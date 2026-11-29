@@ -6,10 +6,10 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAccessibility, NSBackingStoreType, NSMenuItem, NSResponder, NSSegmentSwitchTracking,
-    NSSegmentedControl, NSTabView, NSTabViewItem, NSTabViewType, NSToolbar, NSToolbarDelegate,
-    NSToolbarItem, NSToolbarItemIdentifier, NSView, NSWindow, NSWindowController,
-    NSWindowStyleMask, NSWindowToolbarStyle,
+    NSAccessibility, NSBackingStoreType, NSMenuItem, NSPasteboard, NSResponder,
+    NSSegmentSwitchTracking, NSSegmentedControl, NSTabView, NSTabViewItem, NSTabViewType,
+    NSToolbar, NSToolbarDelegate, NSToolbarItem, NSToolbarItemIdentifier, NSView, NSWindow,
+    NSWindowController, NSWindowStyleMask, NSWindowToolbarStyle,
 };
 use objc2_foundation::{
     NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
@@ -19,8 +19,8 @@ use crate::sections::{self, ExtractView};
 use crate::text::tr;
 use crate::{ReceivedImage, Section};
 
-/// The accessibility identifier of the segmented control, for the UI tests.
-const SECTIONS_IDENTIFIER: &str = "sections";
+/// The accessibility identifier of the segmented control, as on the iPhone, for the UI tests.
+const SECTIONS_IDENTIFIER: &str = "seccoes";
 
 fn sections_item_identifier() -> &'static NSToolbarItemIdentifier {
     ns_string!("uk.hideapp.hide.sections")
@@ -74,22 +74,41 @@ define_class!(
         }
 
         /// Editar → Colar (⌘V) goes to the section shown, when it takes images and nothing in it
-        /// is the first responder.
+        /// is the first responder. In Contactos, an image goes to Extrair.
         #[unsafe(method(paste:))]
         fn paste(&self, sender: Option<&AnyObject>) {
-            if let Some(view) = self.shown_view_answering(sel!(paste:)) {
+            if self.pasted_image_goes_elsewhere() {
+                if let Some(image) = ReceivedImage::from_pasteboard(&NSPasteboard::generalPasteboard())
+                {
+                    self.receive(image);
+                }
+            } else if let Some(view) = self.shown_view_answering(sel!(paste:)) {
                 // SAFETY: the view answers paste:, which takes the sender.
                 let () = unsafe { msg_send![&*view, paste: sender] };
+            }
+        }
+
+        /// Editar → Copiar (⌘C) goes to the section shown, when it copies something and nothing
+        /// in it is the first responder: the result of Ocultar.
+        #[unsafe(method(copy:))]
+        fn copy(&self, sender: Option<&AnyObject>) {
+            if let Some(view) = self.shown_view_answering(sel!(copy:)) {
+                // SAFETY: the view answers copy:, which takes the sender.
+                let () = unsafe { msg_send![&*view, copy: sender] };
             }
         }
 
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match item.action() {
+                Some(action) if action == sel!(paste:) && self.pasted_image_goes_elsewhere() => {
+                    ReceivedImage::is_offered_by(&NSPasteboard::generalPasteboard())
+                }
                 Some(action)
                     if action == sel!(openDocument:)
                         || action == sel!(saveDocument:)
-                        || action == sel!(paste:) =>
+                        || action == sel!(paste:)
+                        || action == sel!(copy:) =>
                 {
                     // The section says whether it can, now.
                     self.shown_view_answering(action)
@@ -200,15 +219,15 @@ impl MainWindowController {
         item
     }
 
-    /// An image dropped on the Dock icon or opened with «Abrir com»: the window comes forward on
-    /// Extrair, which extracts it. The other sections keep what they had.
+    /// An image dropped on the Dock icon, opened with «Abrir com» or pasted in Contactos: the
+    /// window comes forward on Extrair, which extracts it. The other sections keep what they had.
     pub(crate) fn receive(&self, image: ReceivedImage) {
         self.show(Section::Extract);
         let extract = self
             .section_view(Section::Extract)
             .and_then(|view| view.downcast::<ExtractView>().ok());
         if let Some(extract) = extract {
-            extract.receive(image);
+            extract.receive(image.into());
         }
         // SAFETY: a nil sender is allowed.
         unsafe { self.showWindow(None) };
@@ -217,6 +236,19 @@ impl MainWindowController {
     fn section_view(&self, section: Section) -> Option<Retained<NSView>> {
         let tabs = self.ivars().tabs.get()?;
         tabs.tabViewItemAtIndex(section.index()).view(self.mtm())
+    }
+
+    /// The section shown.
+    fn shown(&self) -> Option<Section> {
+        let tabs = self.ivars().tabs.get()?;
+        let item = tabs.selectedTabViewItem()?;
+        Section::at(tabs.indexOfTabViewItem(&item))
+    }
+
+    /// Whether an image pasted now goes to another section than the one shown.
+    fn pasted_image_goes_elsewhere(&self) -> bool {
+        self.shown()
+            .is_some_and(|shown| shown.where_a_pasted_image_goes() != shown)
     }
 
     /// The root view of the section shown, if it answers `action`.

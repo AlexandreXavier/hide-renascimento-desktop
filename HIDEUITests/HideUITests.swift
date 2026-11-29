@@ -175,6 +175,27 @@ final class HideUITests: XCTestCase {
         assertOcultarIsEmpty(app)
     }
 
+    /// Editar → Copiar (⌘C) on the result does what «Copiar» does, and counts as it leaving.
+    func testCommandCCopiesTheResultAsThePNG() throws {
+        let app = try hideAMessage()
+        keepClipboard()
+        NSPasteboard.general.clearContents()
+
+        app.typeKey("c", modifierFlags: .command)
+        let png = try XCTUnwrap(NSPasteboard.general.data(forType: .png), "⌘C put no PNG")
+        XCTAssertEqual(Array(png.prefix(8)), [137, 80, 78, 71, 13, 10, 26, 10], "a PNG")
+        XCTAssertNil(NSPasteboard.general.string(forType: .string), "no text of the app beside it")
+        XCTAssertTrue(app.buttons["Nova mensagem"].waitForExistence(timeout: 10), "⌘C did not count as it leaving")
+
+        // The menu item, the same way.
+        NSPasteboard.general.clearContents()
+        app.menuBars.menuBarItems["Editar"].click()
+        let copy = app.menuBars.menuItems["Copiar"]
+        XCTAssertTrue(copy.isEnabled, "Editar → Copiar is there for the result")
+        copy.click()
+        XCTAssertEqual(NSPasteboard.general.data(forType: .png), png, "Editar → Copiar put another image")
+    }
+
     /// Partilhar offers the services; dismissing them sends nothing, so the result has not left
     /// and «Fechar» keeps the message. A real delivery needs a person at AirDrop or Mail: what a
     /// service says when it shared is tested in crates/hide-app/tests/sharing.rs.

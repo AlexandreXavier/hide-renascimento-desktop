@@ -9,7 +9,6 @@
 use std::cell::RefCell;
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
@@ -22,7 +21,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSError, NSObject, NSObjectProtocol, NSRectEdge, NSString, NSURL};
 
-use crate::text::tr;
+use crate::files;
 
 /// Where the copies shared are, one folder for each.
 fn root() -> PathBuf {
@@ -95,8 +94,8 @@ impl Sharing {
         on_shared: impl Fn() + 'static,
         mtm: MainThreadMarker,
     ) -> io::Result<Retained<Sharing>> {
-        let folder = new_folder()?;
-        let file = folder.join(format!("{}.png", tr("imagem")));
+        let folder = files::new_folder(&root())?;
+        let file = folder.join(files::result_name());
         if let Err(error) = std::fs::write(&file, png) {
             let _ = std::fs::remove_dir_all(&folder);
             return Err(error);
@@ -142,21 +141,5 @@ impl Sharing {
     /// Removes every copy a sharing left, for when the app opens and quits.
     pub fn discard_left_over() {
         let _ = std::fs::remove_dir_all(root());
-    }
-}
-
-/// A new, empty folder of [`root`].
-fn new_folder() -> io::Result<PathBuf> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let root = root();
-    std::fs::create_dir_all(&root)?;
-    loop {
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let folder = root.join(format!("{}-{n}", std::process::id()));
-        match std::fs::create_dir(&folder) {
-            Ok(()) => return Ok(folder),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error),
-        }
     }
 }

@@ -1,6 +1,7 @@
 //! The content of each section. Each module gives the root view of its section; the window keeps
 //! the three alive, so a section keeps its state when another one is shown.
 
+mod background;
 mod contacts;
 mod controls;
 mod dragged_out;
@@ -8,6 +9,7 @@ mod extract;
 mod hide;
 
 pub(crate) use extract::ExtractView;
+pub use hide::flow::{Blocker, CoverState, HideFlow, HideStage, Ticket};
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;

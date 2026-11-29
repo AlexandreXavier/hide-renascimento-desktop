@@ -35,6 +35,15 @@ impl Section {
         }
     }
 
+    /// The section an image pasted with ⌘V goes to while this one is shown: Ocultar takes it as
+    /// the cover, and Extrair extracts it, also for Contactos, which takes no image.
+    pub fn where_a_pasted_image_goes(self) -> Section {
+        match self {
+            Section::Hide => Section::Hide,
+            Section::Extract | Section::Contacts => Section::Extract,
+        }
+    }
+
     /// The key that chooses it with ⌘.
     pub fn key_equivalent(self) -> &'static str {
         match self {

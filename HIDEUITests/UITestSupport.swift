@@ -15,7 +15,7 @@ extension XCUIApplication {
     /// The segmented control of the toolbar that chooses the section.
     @MainActor
     var sections: XCUIElement {
-        radioGroups["sections"]
+        radioGroups["seccoes"]
     }
 
     /// Chooses `file` with Ficheiro → Abrir… (⌘O): in the open panel, ⌘⇧G takes the path.

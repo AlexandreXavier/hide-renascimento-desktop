@@ -35,3 +35,18 @@ fn no_selected_segment_names_no_section() {
 fn the_app_opens_on_ocultar() {
     assert_eq!(Section::default(), Section::Hide);
 }
+
+/// ⌘V with an image: Ocultar takes it as the cover, Extrair extracts it, and Contactos, which
+/// takes no image, sends it to Extrair.
+#[test]
+fn an_image_pasted_in_contactos_goes_to_extrair() {
+    assert_eq!(Section::Hide.where_a_pasted_image_goes(), Section::Hide);
+    assert_eq!(
+        Section::Extract.where_a_pasted_image_goes(),
+        Section::Extract
+    );
+    assert_eq!(
+        Section::Contacts.where_a_pasted_image_goes(),
+        Section::Extract
+    );
+}
