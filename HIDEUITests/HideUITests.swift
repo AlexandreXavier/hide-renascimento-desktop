@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
@@ -83,6 +84,114 @@ final class HideUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Nova mensagem"].waitForExistence(timeout: 10))
         closeResult(in: app)
         assertOcultarIsEmpty(app)
+    }
+
+    // MARK: - The cover dragged or pasted
+
+    /// ⌘V while the message is written: an image alone on the clipboard is the cover, and the
+    /// message stays as it was (the rule is in crates/hide-app/tests/received.rs).
+    func testAnImagePastedWhileTheMessageIsWrittenIsTheCover() throws {
+        let app = XCUIApplication.hide()
+        XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
+        app.typeKey("1", modifierFlags: .command)
+        write(Self.message, in: app)
+
+        try putOnClipboard([(.png, Data(contentsOf: try photo(width: 2000, height: 1500)))])
+        app.typeKey("v", modifierFlags: .command)
+        XCTAssertTrue(text(in: app, "1280 × 960 px").waitForExistence(timeout: 30), "the pasted image is not the cover")
+        XCTAssertEqual(app.textViews["Mensagem"].value as? String, Self.message, "the message is as it was")
+    }
+
+    /// Words on the clipboard go into the message being written, even beside an image.
+    func testWordsPastedWhileTheMessageIsWrittenGoIntoIt() throws {
+        let app = XCUIApplication.hide()
+        XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
+        app.typeKey("1", modifierFlags: .command)
+        write("Olá ", in: app)
+
+        let image = try Data(contentsOf: try photo(width: 400, height: 300))
+        try putOnClipboard([(.string, Data("do Mac".utf8)), (.png, image)])
+        app.typeKey("v", modifierFlags: .command)
+        XCTAssertEqual(app.textViews["Mensagem"].value as? String, "Olá do Mac")
+        XCTAssertTrue(text(in: app, "Escolha a imagem que vai levar a mensagem.").exists, "the words became the cover")
+    }
+
+    func testAnImageDraggedFromFinderIsTheCover() throws {
+        let app = XCUIApplication.hide()
+        XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
+        app.typeKey("1", modifierFlags: .command)
+        drag(try photo(width: 2000, height: 1500), fromFinderInto: app)
+        XCTAssertTrue(text(in: app, "1280 × 960 px").waitForExistence(timeout: 30), "the dragged image is not the cover")
+        XCTAssertTrue(text(in: app, "Reduzida de 2000 × 1500 px").exists)
+    }
+
+    // MARK: - The result dragged out, copied and shared
+
+    /// Dragged to Finder, the result is the PNG itself, and it has left the app: then «Nova
+    /// mensagem» starts from nothing.
+    func testTheResultDraggedToFinderIsThePNGAndThenStartsOver() throws {
+        let app = try hideAMessage()
+        XCTAssertFalse(app.buttons["Nova mensagem"].exists)
+
+        let destination = folder.appendingPathComponent("Destino")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let finder = finderWindow(of: destination)
+        let result = app.images["Imagem com a mensagem oculta"]
+        XCTAssertTrue(result.exists)
+        // From a part of the image Finder does not cover, to a part of Finder's window that HIDE's
+        // does not cover: XCUITest brings HIDE forward to press on it.
+        let hide = app.windows.firstMatch.frame
+        point(of: result, uncoveredBy: finder.frame, inset: CGSize(width: 20, height: 20))
+            .press(forDuration: 1, thenDragTo: point(of: finder, uncoveredBy: hide))
+
+        let file = destination.appendingPathComponent("imagem.png")
+        let written = expectation(for: NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path) }, evaluatedWith: nil)
+        wait(for: [written], timeout: 10)
+        let again = app.buttons["Nova mensagem"]
+        XCTAssertTrue(again.waitForExistence(timeout: 10), "dragging the image out did not count as it leaving")
+
+        // The same PNG as «Copiar» gives.
+        keepClipboard()
+        app.buttons["Copiar"].click()
+        let copied = try XCTUnwrap(NSPasteboard.general.data(forType: .png), "«Copiar» put no PNG")
+        XCTAssertEqual(try Data(contentsOf: file), copied, "Finder got another image")
+
+        again.click()
+        assertOcultarIsEmpty(app)
+    }
+
+    func testCopiarPutsThePNGOnTheClipboardAndClosingThenStartsOver() throws {
+        let app = try hideAMessage()
+        keepClipboard()
+        NSPasteboard.general.clearContents()
+
+        app.buttons["Copiar"].click()
+        let png = try XCTUnwrap(NSPasteboard.general.data(forType: .png), "«Copiar» put no PNG")
+        XCTAssertEqual(Array(png.prefix(8)), [137, 80, 78, 71, 13, 10, 26, 10], "a PNG")
+        XCTAssertNil(NSPasteboard.general.string(forType: .string), "no text of the app beside it")
+        XCTAssertTrue(app.buttons["Nova mensagem"].waitForExistence(timeout: 10), "copying did not count as it leaving")
+
+        closeResult(in: app)
+        assertOcultarIsEmpty(app)
+    }
+
+    /// Partilhar offers the services; dismissing them sends nothing, so the result has not left
+    /// and «Fechar» keeps the message. A real delivery needs a person at AirDrop or Mail: what a
+    /// service says when it shared is tested in crates/hide-app/tests/sharing.rs.
+    func testPartilharDismissedHasNotSentTheImage() throws {
+        let app = try hideAMessage()
+        app.buttons["Partilhar"].click()
+        // The services, in a popover under the button.
+        let airdrop = app.popovers.buttons["AirDrop"]
+        XCTAssertTrue(airdrop.waitForExistence(timeout: 10), "Partilhar offers no services")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(airdrop.waitForNonExistence(timeout: 10), "the services stay open")
+        XCTAssertFalse(app.buttons["Nova mensagem"].exists, "nothing was sent")
+
+        closeResult(in: app)
+        let editor = app.textViews["Mensagem"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertEqual(editor.value as? String, Self.message)
     }
 
     // MARK: - Steps

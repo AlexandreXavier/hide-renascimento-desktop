@@ -7,7 +7,7 @@ import XCTest
 /// way Launch Services only hands HIDE the PNG and JPEG it declares; an image of another type is
 /// explained when it is dragged or pasted.
 ///
-/// The clipboard is put back as it was after each test.
+/// The clipboard is put back as it was after each test (UITestSupport.swift).
 @MainActor
 final class ReceiveUITests: XCTestCase {
     private static let fixtures = URL(fileURLWithPath: #filePath)
@@ -35,14 +35,14 @@ final class ReceiveUITests: XCTestCase {
 
     func testThePNGOnTheClipboardIsReadRatherThanTheConvertedImage() throws {
         let png = try Self.data("aberta.png")
-        try copy([(.tiff, Self.converted("aberta.png")), (.png, png)])
+        try putOnClipboard([(.tiff, Self.converted("aberta.png")), (.png, png)])
         let app = openExtract()
         app.typeKey("v", modifierFlags: .command)
         XCTAssertEqual(app.extractedMessage(), Self.openMessage)
     }
 
     func testAJPEGOnTheClipboardGivesItsMessage() throws {
-        try copy([(.tiff, Self.converted("aberta-recomprimida.jpg")), (NSPasteboard.PasteboardType("public.jpeg"), Self.data("aberta-recomprimida.jpg"))])
+        try putOnClipboard([(.tiff, Self.converted("aberta-recomprimida.jpg")), (NSPasteboard.PasteboardType("public.jpeg"), Self.data("aberta-recomprimida.jpg"))])
         let app = openExtract()
         app.menuBars.menuBarItems["Editar"].click()
         app.menuBars.menuItems["Colar"].click()
@@ -52,14 +52,14 @@ final class ReceiveUITests: XCTestCase {
     /// Finder copies a file as the file and its icon.
     func testAFileCopiedInFinderIsReadAsTheFileNotItsIcon() throws {
         let file = Self.fixtures.appendingPathComponent("aberta.png")
-        try copy([(.fileURL, Data(file.absoluteString.utf8)), (.tiff, Self.converted("sem-mensagem.png"))])
+        try putOnClipboard([(.fileURL, Data(file.absoluteString.utf8)), (.tiff, Self.converted("sem-mensagem.png"))])
         let app = openExtract()
         app.typeKey("v", modifierFlags: .command)
         XCTAssertEqual(app.extractedMessage(), Self.openMessage)
     }
 
     func testAnImageThatIsNeitherPNGNorJPEGIsExplainedAsSuch() throws {
-        try copy([(.tiff, Self.converted("aberta.png"))])
+        try putOnClipboard([(.tiff, Self.converted("aberta.png"))])
         let app = openExtract()
         app.typeKey("v", modifierFlags: .command)
         assertExplained(Self.notPNGOrJPEG, in: app)
@@ -67,14 +67,14 @@ final class ReceiveUITests: XCTestCase {
 
     /// The message's text can be selected, and ⌘V still takes the next image.
     func testPastingWhileTheMessageIsSelectedReplacesIt() throws {
-        try copy([(.png, Self.data("aberta.png"))])
+        try putOnClipboard([(.png, Self.data("aberta.png"))])
         let app = openExtract()
         app.typeKey("v", modifierFlags: .command)
         XCTAssertEqual(app.extractedMessage(), Self.openMessage)
         app.textViews["mensagem-extraida"].click()
         app.typeKey("a", modifierFlags: .command)
 
-        try copy([(.png, Self.data("sem-mensagem.png"))])
+        try putOnClipboard([(.png, Self.data("sem-mensagem.png"))])
         app.typeKey("v", modifierFlags: .command)
         assertExplained(Self.noMessage, in: app)
         XCTAssertFalse(app.textViews["mensagem-extraida"].exists, "the earlier message is gone")
@@ -119,7 +119,7 @@ final class ReceiveUITests: XCTestCase {
 
         try await Self.openWithHIDE(Self.fixtures.appendingPathComponent("aberta.png"))
         XCTAssertEqual(app.extractedMessage(), Self.openMessage)
-        try copy([(.png, Self.data("sem-mensagem.png"))])
+        try putOnClipboard([(.png, Self.data("sem-mensagem.png"))])
         app.typeKey("v", modifierFlags: .command)
         assertExplained(Self.noMessage, in: app)
 
@@ -164,71 +164,6 @@ final class ReceiveUITests: XCTestCase {
         XCTFail("the window never explained «\(text)»; it shows \(onScreen)", file: file, line: line)
     }
 
-    /// Drags `file` from a Finder window of its folder onto HIDE's window. The folder holds only
-    /// this test's files, so Finder answers quickly.
-    private func drag(_ file: URL, fromFinderInto app: XCUIApplication) {
-        let drop = app.windows.firstMatch
-        XCTAssertTrue(drop.waitForExistence(timeout: 10))
-        NSWorkspace.shared.open(file.deletingLastPathComponent())
-        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
-        let window = finder.windows[file.deletingLastPathComponent().lastPathComponent]
-        XCTAssertTrue(window.waitForExistence(timeout: 10), "Finder shows the folder")
-        addTeardownBlock { @MainActor in
-            if window.exists { window.typeKey("w", modifierFlags: .command) }
-        }
-        // The file's name: a text field in list and column view, a text in icon view.
-        let names = [file.lastPathComponent, file.deletingPathExtension().lastPathComponent]
-        let named = NSPredicate(format: "value IN %@ OR title IN %@", names, names)
-        let inList = window.textFields.matching(named).firstMatch
-        let icon = inList.waitForExistence(timeout: 10) ? inList : window.staticTexts.matching(named).firstMatch
-        XCTAssertTrue(icon.waitForExistence(timeout: 10), "Finder shows \(file.lastPathComponent)")
-
-        // Dropped where Finder's window does not cover HIDE's.
-        let target = Self.uncovered(drop.frame, by: window.frame)
-        let to = drop.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: target.x - drop.frame.minX, dy: target.y - drop.frame.minY))
-        icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1, thenDragTo: to)
-    }
-
-    /// Puts on the clipboard one item with the data of each type, as the app it came from would.
-    private func copy(_ contents: [(NSPasteboard.PasteboardType, Data)]) throws {
-        keepClipboard()
-        let item = NSPasteboardItem()
-        for (type, data) in contents {
-            item.setData(data, forType: type)
-        }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        XCTAssertTrue(pasteboard.writeObjects([item]))
-    }
-
-    private var clipboardKept = false
-
-    /// Puts the person's clipboard back after the test.
-    private func keepClipboard() {
-        guard !clipboardKept else { return }
-        clipboardKept = true
-        let kept: [[String: Data]] = (NSPasteboard.general.pasteboardItems ?? []).map { item in
-            var data: [String: Data] = [:]
-            for type in item.types {
-                data[type.rawValue] = item.data(forType: type)
-            }
-            return data
-        }
-        addTeardownBlock { @MainActor in
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.writeObjects(kept.map { contents in
-                let item = NSPasteboardItem()
-                for (type, data) in contents {
-                    item.setData(data, forType: NSPasteboard.PasteboardType(type))
-                }
-                return item
-            })
-        }
-    }
-
     private static func data(_ fixture: String) throws -> Data {
         try Data(contentsOf: fixtures.appendingPathComponent(fixture))
     }
@@ -258,18 +193,5 @@ final class ReceiveUITests: XCTestCase {
         configuration.activates = true
         _ = try await NSWorkspace.shared.open(
             [file], withApplicationAt: builtApp, configuration: configuration)
-    }
-
-    /// A point of `frame` that `cover` does not hide, in screen coordinates as XCUITest gives them.
-    private static func uncovered(_ frame: CGRect, by cover: CGRect) -> CGPoint {
-        let inset = frame.insetBy(dx: 40, dy: 80)
-        let candidates = [
-            CGPoint(x: inset.midX, y: inset.midY),
-            CGPoint(x: inset.minX, y: inset.midY), CGPoint(x: inset.maxX, y: inset.midY),
-            CGPoint(x: inset.minX, y: inset.maxY), CGPoint(x: inset.maxX, y: inset.maxY),
-            CGPoint(x: inset.midX, y: inset.maxY), CGPoint(x: inset.minX, y: inset.minY),
-            CGPoint(x: inset.maxX, y: inset.minY),
-        ]
-        return candidates.first { !cover.contains($0) } ?? CGPoint(x: inset.midX, y: inset.midY)
     }
 }

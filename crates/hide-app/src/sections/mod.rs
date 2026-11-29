@@ -3,6 +3,7 @@
 
 mod contacts;
 mod controls;
+mod dragged_out;
 mod extract;
 mod hide;
 

@@ -10,7 +10,7 @@ use objc2_app_kit::{
     NSImage, NSPasteboard, NSPasteboardType, NSPasteboardTypeFileURL, NSURLNSPasteboardSupport,
 };
 use objc2_foundation::{NSArray, NSString, NSURL};
-use objc2_uniform_type_identifiers::{UTType, UTTypeImage, UTTypeJPEG, UTTypePNG};
+use objc2_uniform_type_identifiers::{UTType, UTTypeImage, UTTypeJPEG, UTTypePNG, UTTypeText};
 
 /// An image as it reached the app.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +73,39 @@ impl ReceivedImage {
     }
 }
 
+/// What ⌘V, or a drop, does in Ocultar, where the message is written as well as the cover chosen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Paste {
+    /// The image becomes the cover.
+    Cover,
+    /// The message's text view pastes as any text does.
+    Message,
+    /// Nothing to paste.
+    Nothing,
+}
+
+impl Paste {
+    /// While the message is being written (`editing_message`), words go into it, as in any text,
+    /// and what brings an image without words is the cover. A file copied in Finder brings its
+    /// name as text too; that name is not what the person meant to write, so a file is the cover.
+    /// When the message is not being written, only an image does anything.
+    pub fn in_ocultar(pasteboard: &NSPasteboard, editing_message: bool) -> Paste {
+        let types = types_of(pasteboard);
+        // SAFETY: a constant of AppKit.
+        let file = unsafe { NSPasteboardTypeFileURL };
+        let has_file = types.iter().any(|kind| &**kind == file);
+        let has_words = !has_file && types.iter().any(|kind| is_text(kind));
+        let has_image = ReceivedImage::is_offered_by(pasteboard);
+        if editing_message && (has_words || !has_image) {
+            Paste::Message
+        } else if has_image {
+            Paste::Cover
+        } else {
+            Paste::Nothing
+        }
+    }
+}
+
 fn types_of(pasteboard: &NSPasteboard) -> Vec<Retained<NSPasteboardType>> {
     pasteboard
         .types()
@@ -88,6 +121,14 @@ fn exact_types() -> [Retained<NSString>; 2] {
 
 fn is_image(kind: &NSString) -> bool {
     // SAFETY: a constant of UniformTypeIdentifiers.
-    let image = unsafe { UTTypeImage };
-    UTType::typeWithIdentifier(kind).is_some_and(|kind| kind.conformsToType(image))
+    conforms(kind, unsafe { UTTypeImage })
+}
+
+fn is_text(kind: &NSString) -> bool {
+    // SAFETY: a constant of UniformTypeIdentifiers.
+    conforms(kind, unsafe { UTTypeText })
+}
+
+fn conforms(kind: &NSString, to: &UTType) -> bool {
+    UTType::typeWithIdentifier(kind).is_some_and(|kind| kind.conformsToType(to))
 }

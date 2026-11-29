@@ -6,12 +6,12 @@
 
 use std::path::{Path, PathBuf};
 
-use hide_app::ReceivedImage;
+use hide_app::{Paste, ReceivedImage};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
     NSPasteboard, NSPasteboardItem, NSPasteboardTypeFileURL, NSPasteboardTypePNG,
-    NSPasteboardTypeTIFF, NSPasteboardWriting,
+    NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting,
 };
 use objc2_foundation::{NSArray, NSData, NSString, NSURL};
 
@@ -152,4 +152,77 @@ fn a_received_file_is_read_as_it_is_on_disk() {
 fn a_file_that_is_gone_cannot_be_read() {
     let gone = fixture("aberta.png").with_file_name("apagada.png");
     assert!(ReceivedImage::File(gone).read().is_err());
+}
+
+// What ⌘V (or a drop) does in Ocultar, where the message is written as well as the cover chosen.
+//
+// The rule: while the message is being written, words on the clipboard go into the message, as in
+// any text; everything else that brings an image is the cover. A file copied in Finder brings its
+// name as text too, but that name is not what the person meant to write: a file is the cover.
+// When the message is not being written, only an image does anything.
+
+#[test]
+fn an_image_alone_is_the_cover_while_the_message_is_written_or_not() {
+    // SAFETY: a constant of AppKit.
+    let png = unsafe { NSPasteboardTypePNG };
+    let image = pasteboard(&[(png, b"\x89PNG")]);
+
+    assert_eq!(Paste::in_ocultar(&image, true), Paste::Cover);
+    assert_eq!(Paste::in_ocultar(&image, false), Paste::Cover);
+}
+
+#[test]
+fn words_go_into_the_message_being_written_even_with_an_image() {
+    // SAFETY: constants of AppKit.
+    let (text, tiff) = unsafe { (NSPasteboardTypeString, NSPasteboardTypeTIFF) };
+    let words = pasteboard(&[(text, b"Ola")]);
+    let words_and_image = pasteboard(&[(text, b"a caption"), (tiff, b"II*\0")]);
+
+    assert_eq!(Paste::in_ocultar(&words, true), Paste::Message);
+    assert_eq!(Paste::in_ocultar(&words_and_image, true), Paste::Message);
+}
+
+#[test]
+fn words_and_an_image_are_the_cover_when_the_message_is_not_being_written() {
+    // SAFETY: constants of AppKit.
+    let (text, tiff) = unsafe { (NSPasteboardTypeString, NSPasteboardTypeTIFF) };
+    let words_and_image = pasteboard(&[(text, b"a caption"), (tiff, b"II*\0")]);
+
+    assert_eq!(Paste::in_ocultar(&words_and_image, false), Paste::Cover);
+}
+
+/// Finder copies a file as the file, its icon and its name.
+#[test]
+fn a_file_copied_in_finder_is_the_cover_even_while_the_message_is_written() {
+    // SAFETY: constants of AppKit.
+    let (url, tiff, text) = unsafe {
+        (
+            NSPasteboardTypeFileURL,
+            NSPasteboardTypeTIFF,
+            NSPasteboardTypeString,
+        )
+    };
+    let file = file_url(&fixture("aberta.png"));
+    let finder = pasteboard(&[(url, &file), (tiff, b"II*\0icon"), (text, b"aberta.png")]);
+
+    assert_eq!(Paste::in_ocultar(&finder, true), Paste::Cover);
+}
+
+#[test]
+fn words_alone_do_nothing_when_the_message_is_not_being_written() {
+    // SAFETY: a constant of AppKit.
+    let text = unsafe { NSPasteboardTypeString };
+    let words = pasteboard(&[(text, b"Ola")]);
+
+    assert_eq!(Paste::in_ocultar(&words, false), Paste::Nothing);
+}
+
+/// With nothing to paste, the message's own text view says what it can do.
+#[test]
+fn an_empty_clipboard_is_left_to_the_message_being_written() {
+    let empty = NSPasteboard::pasteboardWithUniqueName();
+    empty.clearContents();
+
+    assert_eq!(Paste::in_ocultar(&empty, true), Paste::Message);
+    assert_eq!(Paste::in_ocultar(&empty, false), Paste::Nothing);
 }

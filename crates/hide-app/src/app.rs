@@ -8,9 +8,9 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, available, define_cl
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
 
-use crate::ReceivedImage;
 use crate::menu;
 use crate::window::MainWindowController;
+use crate::{ReceivedImage, Sharing};
 
 #[derive(Default)]
 pub(crate) struct Ivars {
@@ -32,6 +32,8 @@ define_class!(
         #[unsafe(method(applicationWillFinishLaunching:))]
         fn will_finish_launching(&self, _notification: &NSNotification) {
             let mtm = self.mtm();
+            // A copy shared before a crash is not kept.
+            Sharing::discard_left_over();
             menu::install(mtm);
             let _ = self.ivars().window.set(MainWindowController::new(mtm));
         }
@@ -63,6 +65,12 @@ define_class!(
             if let (Some(image), Some(window)) = (image, self.ivars().window.get()) {
                 window.receive(image);
             }
+        }
+
+        /// No copy of an image shared stays behind.
+        #[unsafe(method(applicationWillTerminate:))]
+        fn will_terminate(&self, _notification: &NSNotification) {
+            Sharing::discard_left_over();
         }
 
         #[unsafe(method(applicationShouldTerminateAfterLastWindowClosed:))]

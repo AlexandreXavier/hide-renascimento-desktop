@@ -1,44 +1,56 @@
 //! Ocultar: a message hidden in a cover image, for «Qualquer pessoa».
 //!
-//! The cover comes with ⌘O or «Escolher imagem…», in any format the system opens. While the
-//! message is written, the footer counts its bytes of UTF-8 against the space in the image, and
-//! «Ocultar mensagem» is there only when Ocultar can go ahead. The image written is shown only
-//! once the engine reopened it and got the message back; «Guardar…» (⌘S) saves it as a PNG.
+//! The cover comes with ⌘O or «Escolher imagem…», dragged onto the section (from Finder,
+//! Fotografias or another app) or pasted with ⌘V, in any format the system opens. While the
+//! message is written, ⌘V pastes words into it and an image as the cover ([`Paste`]). The footer
+//! counts the message's bytes of UTF-8 against the space in the image, and «Ocultar mensagem» is
+//! there only when Ocultar can go ahead. The image written is shown only once the engine reopened
+//! it and got the message back.
 //!
-//! Once the image is saved, «Nova mensagem» and «Fechar» start Ocultar again from nothing; before
-//! that, «Fechar» goes back to the cover and the message, to be changed. Nothing of the image is
-//! ever written anywhere but where the person saves it.
+//! The result leaves the app as a PNG: «Guardar…» (⌘S), dragged out of the window, «Copiar» or
+//! «Partilhar». Once it has left, «Nova mensagem» and «Fechar» start Ocultar again from nothing;
+//! before that, «Fechar» goes back to the cover and the message, to be changed. The app writes the
+//! image only where the person saves or drops it, and for Partilhar a copy in its temporary
+//! folder, removed when the result goes ([`Sharing`]). A cover dragged from Fotografias arrives
+//! as a file in the temporary folder, removed once it is read.
 //!
 //! Opening the cover and hiding run on a thread of their own; only the newest answer comes back.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::ptr::NonNull;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 
 use dispatch2::{DispatchQueue, MainThreadBound};
 use hide_core::{CoverImage, HiddenImage, Hide, HideError};
 use hide_macos::ImageIODecoder;
-use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::rc::{Retained, Weak};
+use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
 use objc2::{
-    AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class,
-    msg_send, sel,
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message,
+    define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-    NSAccessibility, NSButton, NSColor, NSFont, NSImage, NSImageScaling, NSImageView,
-    NSLayoutAttribute, NSLayoutConstraintOrientation, NSMenuItem, NSModalResponseOK, NSOpenPanel,
-    NSPopUpButton, NSProgressIndicator, NSProgressIndicatorStyle, NSResponder, NSSavePanel,
-    NSScrollView, NSStackView, NSStackViewDistribution, NSTextDelegate, NSTextField, NSTextView,
-    NSTextViewDelegate, NSUserInterfaceLayoutOrientation, NSView,
+    NSAccessibility, NSButton, NSColor, NSDragOperation, NSDraggingDestination, NSDraggingInfo,
+    NSFilePromiseReceiver, NSFont, NSImage, NSImageScaling, NSImageView, NSLayoutAttribute,
+    NSLayoutConstraintOrientation, NSMenuItem, NSModalResponseOK, NSOpenPanel, NSPasteboard,
+    NSPasteboardTypePNG, NSPopUpButton, NSProgressIndicator, NSProgressIndicatorStyle, NSResponder,
+    NSSavePanel, NSScrollView, NSStackView, NSStackViewDistribution, NSText, NSTextDelegate,
+    NSTextField, NSTextView, NSTextViewDelegate, NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_foundation::{
-    NSData, NSEdgeInsets, NSNotification, NSObject, NSObjectProtocol, NSRect, NSString,
+    NSArray, NSData, NSDictionary, NSEdgeInsets, NSError, NSNotification, NSObject,
+    NSObjectProtocol, NSOperationQueue, NSRect, NSString, NSURL,
 };
 use objc2_uniform_type_identifiers::{UTTypeImage, UTTypePNG};
 
 use super::controls::{button, label, pin, stack};
+use super::dragged_out::ResultImageView;
 use crate::explanation::explanation;
 use crate::text::{format, number, tr};
+use crate::{Paste, ReceivedImage, Sharing};
 
 /// The cover image, as far as it got.
 enum Cover {
@@ -69,6 +81,8 @@ pub(crate) struct Ivars {
     result: RefCell<Option<HiddenImage>>,
     /// Whether the result has left the app. From then on the message is done with.
     delivered: Cell<bool>,
+    /// Partilhar of the result shown, with its copy of the image.
+    sharing: RefCell<Option<Retained<Sharing>>>,
 
     editor: Retained<NSStackView>,
     cover_image: Retained<NSImageView>,
@@ -84,8 +98,9 @@ pub(crate) struct Ivars {
     hide_failure: Retained<NSTextField>,
 
     result_view: Retained<NSStackView>,
-    result_image: Retained<NSImageView>,
+    result_image: Retained<ResultImageView>,
     result_size: Retained<NSTextField>,
+    copy: Retained<NSButton>,
     new_message: Retained<NSButton>,
     save_failure: Retained<NSTextField>,
 }
@@ -135,18 +150,54 @@ define_class!(
             self.start_over();
         }
 
+        #[unsafe(method(copyResult:))]
+        fn copy_result_clicked(&self, _sender: Option<&AnyObject>) {
+            self.copy_result();
+        }
+
+        #[unsafe(method(shareResult:))]
+        fn share_result_clicked(&self, sender: Option<&NSView>) {
+            if let Some(button) = sender {
+                self.share_result(button);
+            }
+        }
+
+        /// Editar → Colar (⌘V) while the message is not being written, which the window passes
+        /// on to the section shown: the image on the clipboard is the cover.
+        #[unsafe(method(paste:))]
+        fn paste(&self, _sender: Option<&AnyObject>) {
+            self.paste_cover();
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             let showing_result = !self.ivars().result_view.isHidden();
             match item.action() {
                 Some(action) if action == sel!(saveDocument:) => showing_result,
                 Some(action) if action == sel!(openDocument:) => !showing_result,
+                Some(action) if action == sel!(paste:) => {
+                    Paste::in_ocultar(&NSPasteboard::generalPasteboard(), false) == Paste::Cover
+                        && self.takes_a_cover()
+                }
                 _ => true,
             }
         }
     }
 
     unsafe impl NSObjectProtocol for HideView {}
+
+    /// An image dragged onto the section, from Finder, Fotografias or any other app.
+    unsafe impl NSDraggingDestination for HideView {
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            self.cover_drag_operation(&sender.draggingPasteboard())
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag_operation(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            self.drop_cover(&sender.draggingPasteboard())
+        }
+    }
 
     unsafe impl NSTextDelegate for HideView {
         #[unsafe(method(textDidChange:))]
@@ -157,6 +208,128 @@ define_class!(
 
     unsafe impl NSTextViewDelegate for HideView {}
 );
+
+define_class!(
+    /// The message being written. ⌘V pastes words into it, as any text does, and an image goes
+    /// to the section as the cover ([`Paste::in_ocultar`]); so does an image dropped on it.
+    #[unsafe(super(NSTextView, NSText, NSView, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "HIDEMessageEditor"]
+    struct MessageEditor;
+
+    impl MessageEditor {
+        #[unsafe(method(paste:))]
+        fn paste(&self, sender: Option<&AnyObject>) {
+            match self.section_for(&NSPasteboard::generalPasteboard()) {
+                Some(section) => section.paste_cover(),
+                // SAFETY: NSTextView answers paste:, which takes the sender.
+                None => unsafe { msg_send![super(self), paste: sender] },
+            }
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            let cover = (item.action() == Some(sel!(paste:)))
+                .then(|| self.section_for(&NSPasteboard::generalPasteboard()))
+                .flatten();
+            match cover {
+                Some(section) => section.takes_a_cover(),
+                // SAFETY: NSTextView validates its own items.
+                None => unsafe { msg_send![super(self), validateMenuItem: item] },
+            }
+        }
+
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            let pasteboard = sender.draggingPasteboard();
+            match self.section_for_drag(&pasteboard) {
+                Some(section) => section.cover_drag_operation(&pasteboard),
+                // SAFETY: NSTextView is a dragging destination.
+                None => unsafe { msg_send![super(self), draggingEntered: sender] },
+            }
+        }
+
+        #[unsafe(method(draggingUpdated:))]
+        fn dragging_updated(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            let pasteboard = sender.draggingPasteboard();
+            match self.section_for_drag(&pasteboard) {
+                Some(section) => section.cover_drag_operation(&pasteboard),
+                // SAFETY: NSTextView is a dragging destination.
+                None => unsafe { msg_send![super(self), draggingUpdated: sender] },
+            }
+        }
+
+        #[unsafe(method(prepareForDragOperation:))]
+        fn prepare_for_drag_operation(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            match self.section_for_drag(&sender.draggingPasteboard()) {
+                Some(section) => section.takes_a_cover(),
+                // SAFETY: NSTextView is a dragging destination.
+                None => unsafe { msg_send![super(self), prepareForDragOperation: sender] },
+            }
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag_operation(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            let pasteboard = sender.draggingPasteboard();
+            match self.section_for_drag(&pasteboard) {
+                Some(section) => section.drop_cover(&pasteboard),
+                // SAFETY: NSTextView is a dragging destination.
+                None => unsafe { msg_send![super(self), performDragOperation: sender] },
+            }
+        }
+
+        #[unsafe(method(concludeDragOperation:))]
+        fn conclude_drag_operation(&self, sender: Option<&ProtocolObject<dyn NSDraggingInfo>>) {
+            if !self.is_cover_drag(sender) {
+                // SAFETY: NSTextView is a dragging destination.
+                unsafe { msg_send![super(self), concludeDragOperation: sender] }
+            }
+        }
+
+        #[unsafe(method(draggingExited:))]
+        fn dragging_exited(&self, sender: Option<&ProtocolObject<dyn NSDraggingInfo>>) {
+            if !self.is_cover_drag(sender) {
+                // SAFETY: NSTextView is a dragging destination.
+                unsafe { msg_send![super(self), draggingExited: sender] }
+            }
+        }
+    }
+);
+
+impl MessageEditor {
+    /// The section, when what `pasteboard` brings is its cover rather than words for the message.
+    fn section_for(&self, pasteboard: &NSPasteboard) -> Option<Retained<HideView>> {
+        if Paste::in_ocultar(pasteboard, true) != Paste::Cover {
+            return None;
+        }
+        self.section()
+    }
+
+    /// The same for a drop, which can also be a file promised by Fotografias.
+    fn section_for_drag(&self, pasteboard: &NSPasteboard) -> Option<Retained<HideView>> {
+        if promised(pasteboard).is_some() {
+            return self.section();
+        }
+        self.section_for(pasteboard)
+    }
+
+    fn is_cover_drag(&self, sender: Option<&ProtocolObject<dyn NSDraggingInfo>>) -> bool {
+        sender.is_some_and(|s| self.section_for_drag(&s.draggingPasteboard()).is_some())
+    }
+
+    fn section(&self) -> Option<Retained<HideView>> {
+        // SAFETY: the views of the window are alive while it handles an event.
+        let mut view = unsafe { self.superview() };
+        while let Some(current) = view {
+            match current.downcast::<HideView>() {
+                Ok(section) => return Some(section),
+                // SAFETY: as above.
+                Err(current) => view = unsafe { current.superview() },
+            }
+        }
+        None
+    }
+}
 
 pub(super) fn view(mtm: MainThreadMarker) -> Retained<NSView> {
     Retained::into_super(HideView::new(mtm))
@@ -182,11 +355,14 @@ impl HideView {
         recipient.addItemWithTitle(&tr("Qualquer pessoa"));
         recipient.setAccessibilityLabel(Some(&tr("Para")));
 
-        let scroll: Retained<NSScrollView> = NSTextView::scrollableTextView(mtm);
-        let text = scroll
+        // SAFETY: the factory makes a text view of the class it is sent to, in a scroll view.
+        let scroll: Retained<NSScrollView> =
+            unsafe { msg_send![MessageEditor::class(), scrollableTextView] };
+        let text: Retained<NSTextView> = scroll
             .documentView()
-            .and_then(|view| view.downcast::<NSTextView>().ok())
-            .expect("a scrollable text view holds a text view");
+            .and_then(|view| view.downcast::<MessageEditor>().ok())
+            .map(Retained::into_super)
+            .expect("a scrollable text view holds the message editor");
         text.setRichText(false);
         text.setAllowsUndo(true);
         // What is written is what is hidden: nothing is corrected or replaced on the way.
@@ -201,10 +377,11 @@ impl HideView {
         hide_failure.setTextColor(Some(&NSColor::systemRedColor()));
 
         // The result.
-        let result_image = NSImageView::new(mtm);
+        let result_image = ResultImageView::new(mtm);
         result_image.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
         result_image.setAccessibilityLabel(Some(&tr("Imagem com a mensagem oculta")));
         let result_size = label(&NSString::new(), true, mtm);
+        let copy = button(&tr("Copiar"), sel!(copyResult:), mtm);
         let new_message = button(&tr("Nova mensagem"), sel!(newMessage:), mtm);
         let save_failure = label(&tr("Não foi possível guardar a imagem."), false, mtm);
         save_failure.setTextColor(Some(&NSColor::systemRedColor()));
@@ -219,6 +396,7 @@ impl HideView {
             failure: Cell::new(None),
             result: RefCell::new(None),
             delivered: Cell::new(false),
+            sharing: RefCell::new(None),
             editor,
             cover_image,
             cover_spinner,
@@ -234,6 +412,7 @@ impl HideView {
             result_view,
             result_image,
             result_size,
+            copy,
             new_message,
             save_failure,
         });
@@ -246,6 +425,7 @@ impl HideView {
 
         let choose = button(&tr("Escolher imagem…"), sel!(chooseCover:), mtm);
         let save = button(&tr("Guardar…"), sel!(saveResult:), mtm);
+        let share = button(&tr("Partilhar"), sel!(shareResult:), mtm);
         let close = button(&tr("Fechar"), sel!(closeResult:), mtm);
         // Esc closes the result, as it leaves a sheet.
         close.setKeyEquivalent(&NSString::from_str("\u{1b}"));
@@ -253,6 +433,8 @@ impl HideView {
             &choose,
             &ivars.hide_button,
             &save,
+            &ivars.copy,
+            &share,
             &close,
             &ivars.new_message,
         ] {
@@ -331,6 +513,8 @@ impl HideView {
             &[
                 &title,
                 &save,
+                &ivars.copy,
+                &share,
                 &ivars.new_message,
                 &close,
                 &ivars.save_failure,
@@ -345,6 +529,15 @@ impl HideView {
             this.addSubview(page);
             pin(page, &this);
         }
+        let types = ReceivedImage::dragged_types().to_vec();
+        let promises = NSFilePromiseReceiver::readableDraggedTypes().to_vec();
+        this.registerForDraggedTypes(&NSArray::from_retained_slice(&[types, promises].concat()));
+        let weak = Weak::from_retained(&this);
+        ivars.result_image.on_dragged_out(move || {
+            if let Some(view) = weak.load() {
+                view.delivered();
+            }
+        });
         this.start_over();
         this
     }
@@ -364,6 +557,101 @@ impl HideView {
             let path = PathBuf::from(path.to_string());
             self.open_cover(move || std::fs::read(path).ok());
         }
+    }
+
+    /// Whether a cover can be chosen now: not while the result is shown.
+    fn takes_a_cover(&self) -> bool {
+        self.ivars().result_view.isHidden()
+    }
+
+    /// The image on the clipboard as the cover.
+    fn paste_cover(&self) {
+        if !self.takes_a_cover() {
+            return;
+        }
+        if let Some(image) = ReceivedImage::from_pasteboard(&NSPasteboard::generalPasteboard()) {
+            self.open_cover(move || image.read().ok());
+        }
+    }
+
+    fn cover_drag_operation(&self, pasteboard: &NSPasteboard) -> NSDragOperation {
+        let image = ReceivedImage::is_offered_by(pasteboard) || promised(pasteboard).is_some();
+        if image && self.takes_a_cover() {
+            NSDragOperation::Copy
+        } else {
+            NSDragOperation::None
+        }
+    }
+
+    /// The image dropped as the cover: the file itself, as Finder gives it; else the file a
+    /// promise brings, as Fotografias gives it; else the image's data.
+    fn drop_cover(&self, pasteboard: &NSPasteboard) -> bool {
+        if !self.takes_a_cover() {
+            return false;
+        }
+        let image = ReceivedImage::from_pasteboard(pasteboard);
+        if !matches!(image, Some(ReceivedImage::File(_)))
+            && let Some(promise) = promised(pasteboard)
+        {
+            self.receive_promise(&promise);
+            return true;
+        }
+        match image {
+            Some(image) => {
+                self.open_cover(move || image.read().ok());
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The file a promise brings, written by the app it came from into a folder of the app's
+    /// temporary folder, and removed there once it is read.
+    fn receive_promise(&self, promise: &NSFilePromiseReceiver) {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let folder = std::env::temp_dir().join("Capa").join(format!(
+            "{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        if std::fs::create_dir_all(&folder).is_err() {
+            self.open_cover(|| None);
+            return;
+        }
+        let (sender, received) = mpsc::channel::<Option<PathBuf>>();
+        let sender = Mutex::new(Some(sender));
+        // The reader runs on the queue given, once the file is there (or could not be).
+        let reader = block2::RcBlock::new(move |url: NonNull<NSURL>, error: *mut NSError| {
+            // SAFETY: AppKit gives the URL of the file received.
+            let url = unsafe { url.as_ref() };
+            let path = error
+                .is_null()
+                .then(|| url.path())
+                .flatten()
+                .map(|path| PathBuf::from(path.to_string()));
+            if let Some(sender) = sender.lock().ok().and_then(|mut s| s.take()) {
+                let _ = sender.send(path);
+            }
+        });
+        let destination = NSURL::fileURLWithPath(&NSString::from_str(&folder.to_string_lossy()));
+        // SAFETY: no options; the reader takes the URL and the error, on a queue of its own.
+        unsafe {
+            promise.receivePromisedFilesAtDestination_options_operationQueue_reader(
+                &destination,
+                &NSDictionary::new(),
+                &NSOperationQueue::new(),
+                &reader,
+            );
+        }
+        self.open_cover(move || {
+            let file = received
+                .recv_timeout(Duration::from_secs(120))
+                .ok()
+                .flatten();
+            let bytes = file.and_then(|file| std::fs::read(file).ok());
+            let _ = std::fs::remove_dir_all(&folder);
+            bytes
+        });
     }
 
     /// Opens what `load` gives as the cover: the file chosen, or (ticket #9) an image dragged or
@@ -444,8 +732,13 @@ impl HideView {
             ),
             &[number(hidden.size.width), number(hidden.size.height)],
         ));
+        ivars
+            .result_image
+            .set_png(Some((hidden.png.clone(), file_name())));
         ivars.result.replace(Some(hidden));
         ivars.delivered.set(false);
+        self.discard_sharing();
+        ivars.copy.setTitle(&tr("Copiar"));
         ivars.new_message.setHidden(true);
         ivars.save_failure.setHidden(true);
         ivars.editor.setHidden(true);
@@ -471,7 +764,7 @@ impl HideView {
         // SAFETY: a constant of UniformTypeIdentifiers.
         let types = unsafe { objc2_foundation::NSArray::from_slice(&[UTTypePNG]) };
         panel.setAllowedContentTypes(&types);
-        panel.setNameFieldStringValue(&NSString::from_str(&format!("{}.png", tr("imagem"))));
+        panel.setNameFieldStringValue(&NSString::from_str(&file_name()));
         if panel.runModal() != NSModalResponseOK {
             return;
         }
@@ -485,8 +778,54 @@ impl HideView {
         }
     }
 
-    /// The result left the app (saved, dragged out or shared): from now on, closing it starts a
-    /// new message, and «Nova mensagem» is there.
+    /// «Copiar»: the PNG on the clipboard, and nothing else.
+    fn copy_result(&self) {
+        let Some(png) = self.result_png() else {
+            return;
+        };
+        let pasteboard = NSPasteboard::generalPasteboard();
+        pasteboard.clearContents();
+        // SAFETY: a constant of AppKit.
+        let copied = pasteboard.setData_forType(Some(&NSData::with_bytes(&png)), unsafe {
+            NSPasteboardTypePNG
+        });
+        if copied {
+            self.ivars().copy.setTitle(&tr("Copiado"));
+            self.delivered();
+        }
+    }
+
+    /// «Partilhar»: the services that take the PNG file, under the button. The image has left
+    /// only once a service says it shared it.
+    fn share_result(&self, button: &NSView) {
+        let Some(png) = self.result_png() else {
+            return;
+        };
+        self.discard_sharing();
+        let weak = Weak::from_retained(&self.retain());
+        let generation = self.ivars().generation.get();
+        let shared = move || {
+            if let Some(view) = weak.load()
+                && view.ivars().generation.get() == generation
+            {
+                view.delivered();
+            }
+        };
+        if let Ok(sharing) = Sharing::new(&png, shared, self.mtm()) {
+            sharing.show(button);
+            self.ivars().sharing.replace(Some(sharing));
+        }
+    }
+
+    /// The copy Partilhar wrote, removed.
+    fn discard_sharing(&self) {
+        if let Some(sharing) = self.ivars().sharing.take() {
+            sharing.discard();
+        }
+    }
+
+    /// The result left the app (saved, dragged out, copied or shared): from now on, closing it
+    /// starts a new message, and «Nova mensagem» is there.
     pub(super) fn delivered(&self) {
         let ivars = self.ivars();
         if ivars.result.borrow().is_none() {
@@ -506,6 +845,8 @@ impl HideView {
         }
         ivars.result.replace(None);
         ivars.result_image.setImage(None);
+        ivars.result_image.set_png(None);
+        self.discard_sharing();
         ivars.result_view.setHidden(true);
         ivars.editor.setHidden(false);
         self.update();
@@ -523,6 +864,8 @@ impl HideView {
         ivars.failure.set(None);
         ivars.result.replace(None);
         ivars.result_image.setImage(None);
+        ivars.result_image.set_png(None);
+        self.discard_sharing();
         ivars.delivered.set(false);
         ivars.result_view.setHidden(true);
         ivars.editor.setHidden(false);
@@ -653,6 +996,23 @@ impl HideView {
         }
         ivars.hide_failure.setHidden(failure.is_none());
     }
+}
+
+/// The name the result gets where it is saved or dropped: «imagem.png» in the language of the app.
+fn file_name() -> String {
+    format!("{}.png", tr("imagem"))
+}
+
+/// The first file a drop promises, as Fotografias gives its photos.
+fn promised(pasteboard: &NSPasteboard) -> Option<Retained<NSFilePromiseReceiver>> {
+    let classes: [&AnyClass; 1] = [NSFilePromiseReceiver::class()];
+    // SAFETY: the pasteboard makes objects of the classes given, with no options.
+    let objects =
+        unsafe { pasteboard.readObjectsForClasses_options(&NSArray::from_slice(&classes), None) }?;
+    objects
+        .to_vec()
+        .into_iter()
+        .find_map(|object| object.downcast::<NSFilePromiseReceiver>().ok())
 }
 
 /// Runs `work` on the main thread with the view, unless something newer happened meanwhile.

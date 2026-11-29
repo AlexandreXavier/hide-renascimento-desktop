@@ -15,6 +15,7 @@ crate-type = ["staticlib", "rlib"]
 hide-core.workspace = true
 hide-macos.workspace = true
 objc2.workspace = true
+block2.workspace = true
 objc2-foundation.workspace = true
 objc2-app-kit.workspace = true
 objc2-uniform-type-identifiers.workspace = true
@@ -25,3 +26,8 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+# AppKit calls its delegates on the main thread, where libtest does not run its tests.
+[[test]]
+name = "sharing"
+harness = false

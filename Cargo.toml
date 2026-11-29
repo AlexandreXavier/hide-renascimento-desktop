@@ -15,16 +15,21 @@ publish = false
 hide-core = { path = "crates/hide-core" }
 hide-macos = { path = "crates/hide-macos" }
 objc2 = "=0.6.5"
+# The completion blocks of file promises (Ocultar's cover from Fotografias, the result dragged out).
+block2 = "=0.6.2"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSArray",
     "NSBundle",
     "NSData",
+    "NSDictionary",
+    "NSError",
     "NSFormatter",
     "NSGeometry",
     "NSNotification",
     "NSNumberFormatter",
     "NSObject",
+    "NSOperation",
     "NSString",
     "NSURL",
     "NSValue",
@@ -39,7 +44,11 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSColor",
     "NSControl",
     "NSDragging",
+    "NSDraggingItem",
+    "NSDraggingSession",
     "NSEvent",
+    "NSFilePromiseProvider",
+    "NSFilePromiseReceiver",
     "NSFont",
     "NSGraphics",
     "NSImage",
@@ -73,6 +82,7 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSView",
     "NSWindow",
     "NSWindowController",
+    "block2",
     "objc2-core-foundation",
     "objc2-uniform-type-identifiers",
 ] }
