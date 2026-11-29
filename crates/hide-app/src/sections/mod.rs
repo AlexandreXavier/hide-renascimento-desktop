@@ -2,6 +2,7 @@
 //! the three alive, so a section keeps its state when another one is shown.
 
 mod contacts;
+mod controls;
 mod extract;
 mod hide;
 

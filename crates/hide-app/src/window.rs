@@ -64,11 +64,28 @@ define_class!(
             }
         }
 
+        /// Ficheiro → Guardar… (⌘S) goes to the section shown, when it saves a result.
+        #[unsafe(method(saveDocument:))]
+        fn save_document(&self, sender: Option<&AnyObject>) {
+            if let Some(view) = self.shown_view_answering(sel!(saveDocument:)) {
+                // SAFETY: the view answers saveDocument:, which takes the sender.
+                let () = unsafe { msg_send![&*view, saveDocument: sender] };
+            }
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match item.action() {
-                Some(action) if action == sel!(openDocument:) => {
-                    self.shown_view_answering(action).is_some()
+                Some(action) if action == sel!(openDocument:) || action == sel!(saveDocument:) => {
+                    match self.shown_view_answering(action) {
+                        // The section says whether it can, now.
+                        Some(view) if view.respondsToSelector(sel!(validateMenuItem:)) => {
+                            // SAFETY: the view answers validateMenuItem:, which takes the item.
+                            unsafe { msg_send![&*view, validateMenuItem: item] }
+                        }
+                        Some(_) => true,
+                        None => false,
+                    }
                 }
                 _ => true,
             }

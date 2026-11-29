@@ -1431,6 +1431,30 @@
         }
       }
     },
+    "Guardar…" : {
+      "comment" : "Menu bar of HIDE para Mac, and Ocultar's button that saves the image as a PNG",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar…"
+          }
+        }
+      }
+    },
     "Guardar como contacto" : {
       "localizations" : {
         "en" : {
@@ -1824,6 +1848,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível guardar a imagem em Fotografias."
+          }
+        }
+      }
+    },
+    "Não foi possível guardar a imagem." : {
+      "comment" : "Ocultar on the Mac: the PNG could not be written where the person chose",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image could not be saved."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar la imagen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível guardar a imagem."
           }
         }
       }
