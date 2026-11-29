@@ -1,0 +1,20 @@
+//! The content of each section. Each module gives the root view of its section; the window keeps
+//! the three alive, so a section keeps its state when another one is shown.
+
+mod contacts;
+mod extract;
+mod hide;
+
+use objc2::MainThreadMarker;
+use objc2::rc::Retained;
+use objc2_app_kit::NSView;
+
+use crate::Section;
+
+pub(crate) fn view(section: Section, mtm: MainThreadMarker) -> Retained<NSView> {
+    match section {
+        Section::Hide => hide::view(mtm),
+        Section::Extract => extract::view(mtm),
+        Section::Contacts => contacts::view(mtm),
+    }
+}

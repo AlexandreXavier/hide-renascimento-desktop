@@ -1,0 +1,61 @@
+# HIDE para Mac: the engine (hide-core), the macOS parts (hide-macos) and the AppKit interface
+# (hide-app). The Xcode project only packages hide-app's static library (ADR-0001, ADR-0003).
+[workspace]
+resolver = "3"
+members = ["crates/hide-core", "crates/hide-macos", "crates/hide-app"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Exact versions only (issue #1, «Dependências»). Licences: MIT, Apache, BSD or CC0 (ADR-0001).
+[workspace.dependencies]
+hide-core = { path = "crates/hide-core" }
+hide-macos = { path = "crates/hide-macos" }
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSBundle",
+    "NSGeometry",
+    "NSNotification",
+    "NSObject",
+    "NSString",
+] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "NSAccessibility",
+    "NSAccessibilityProtocols",
+    "NSApplication",
+    "NSControl",
+    "NSEvent",
+    "NSGraphics",
+    "NSMenu",
+    "NSMenuItem",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSSegmentedControl",
+    "NSTabView",
+    "NSTabViewItem",
+    "NSText",
+    "NSToolbar",
+    "NSToolbarItem",
+    "NSUserInterfaceItemIdentification",
+    "NSView",
+    "NSWindow",
+    "NSWindowController",
+] }
+serde_json = "=1.0.154"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+# panic = "abort" in the app: a panic inside an AppKit callback becomes a clean crash report instead
+# of unwinding through AppKit frames. `cargo test` ignores it and still unwinds.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = "line-tables-only"

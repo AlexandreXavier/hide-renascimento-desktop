@@ -1,0 +1,167 @@
+//! The one window: the three sections in a segmented control of the toolbar.
+
+use std::cell::OnceCell;
+
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::{
+    NSAccessibility, NSBackingStoreType, NSMenuItem, NSResponder, NSSegmentSwitchTracking,
+    NSSegmentedControl, NSTabView, NSTabViewItem, NSTabViewType, NSToolbar, NSToolbarDelegate,
+    NSToolbarItem, NSToolbarItemIdentifier, NSWindow, NSWindowController, NSWindowStyleMask,
+    NSWindowToolbarStyle,
+};
+use objc2_foundation::{
+    NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
+};
+
+use crate::Section;
+use crate::sections;
+use crate::text::tr;
+
+/// The accessibility identifier of the segmented control, for the UI tests.
+const SECTIONS_IDENTIFIER: &str = "sections";
+
+fn sections_item_identifier() -> &'static NSToolbarItemIdentifier {
+    ns_string!("uk.hideapp.hide.sections")
+}
+
+#[derive(Default)]
+pub(crate) struct Ivars {
+    tabs: OnceCell<Retained<NSTabView>>,
+    segmented: OnceCell<Retained<NSSegmentedControl>>,
+}
+
+define_class!(
+    #[unsafe(super(NSWindowController, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "HIDEMainWindowController"]
+    #[ivars = Ivars]
+    pub(crate) struct MainWindowController;
+
+    impl MainWindowController {
+        /// The action of the segmented control and of ⌘1, ⌘2 and ⌘3 in the Janela menu.
+        #[unsafe(method(selectSection:))]
+        fn select_section(&self, sender: Option<&AnyObject>) {
+            let index = match sender {
+                Some(s) => match s.downcast_ref::<NSSegmentedControl>() {
+                    Some(control) => control.selectedSegment(),
+                    None => s.downcast_ref::<NSMenuItem>().map_or(-1, |item| item.tag()),
+                },
+                None => -1,
+            };
+            if let Some(section) = Section::at(index) {
+                self.show(section);
+            }
+        }
+    }
+
+    unsafe impl NSObjectProtocol for MainWindowController {}
+
+    unsafe impl NSToolbarDelegate for MainWindowController {
+        #[unsafe(method_id(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:))]
+        fn toolbar_item(
+            &self,
+            _toolbar: &NSToolbar,
+            identifier: &NSToolbarItemIdentifier,
+            _will_be_inserted: bool,
+        ) -> Option<Retained<NSToolbarItem>> {
+            (identifier == sections_item_identifier()).then(|| self.sections_item())
+        }
+
+        #[unsafe(method_id(toolbarDefaultItemIdentifiers:))]
+        fn default_identifiers(&self, _toolbar: &NSToolbar) -> Retained<NSArray<NSToolbarItemIdentifier>> {
+            NSArray::from_slice(&[sections_item_identifier()])
+        }
+
+        #[unsafe(method_id(toolbarAllowedItemIdentifiers:))]
+        fn allowed_identifiers(&self, _toolbar: &NSToolbar) -> Retained<NSArray<NSToolbarItemIdentifier>> {
+            NSArray::from_slice(&[sections_item_identifier()])
+        }
+    }
+);
+
+impl MainWindowController {
+    pub(crate) fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        // SAFETY: the window controller owns the window, so it is not released when closed.
+        let window = unsafe {
+            NSWindow::initWithContentRect_styleMask_backing_defer(
+                NSWindow::alloc(mtm),
+                NSRect::new(NSPoint::new(0., 0.), NSSize::new(900., 600.)),
+                NSWindowStyleMask::Titled
+                    | NSWindowStyleMask::Closable
+                    | NSWindowStyleMask::Miniaturizable
+                    | NSWindowStyleMask::Resizable,
+                NSBackingStoreType::Buffered,
+                false,
+            )
+        };
+        window.setTitle(&tr("HIDE"));
+        window.setContentMinSize(NSSize::new(720., 480.));
+
+        // One tab per section, without tabs: switching keeps each section's views and state.
+        let tabs = NSTabView::new(mtm);
+        tabs.setTabViewType(NSTabViewType::NoTabsNoBorder);
+        for section in Section::ALL {
+            let item = NSTabViewItem::new();
+            item.setView(Some(&sections::view(section, mtm)));
+            tabs.addTabViewItem(&item);
+        }
+        window.setContentView(Some(&tabs));
+
+        let this = Self::alloc(mtm).set_ivars(Ivars::default());
+        // SAFETY: initWithWindow: is NSWindowController's designated initialiser.
+        let this: Retained<Self> = unsafe { msg_send![super(this), initWithWindow: &*window] };
+        let _ = this.ivars().tabs.set(tabs);
+
+        let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), ns_string!("main"));
+        toolbar.setDelegate(Some(ProtocolObject::from_ref(&*this)));
+        // centeredItemIdentifiers (plural) needs macOS 13.
+        #[allow(deprecated)]
+        toolbar.setCenteredItemIdentifier(Some(sections_item_identifier()));
+        window.setToolbar(Some(&toolbar));
+        window.setToolbarStyle(NSWindowToolbarStyle::Unified);
+        window.center();
+        this.show(Section::default());
+        this
+    }
+
+    fn sections_item(&self) -> Retained<NSToolbarItem> {
+        let mtm = self.mtm();
+        let labels: Vec<Retained<NSString>> =
+            Section::ALL.iter().map(|s| tr(s.title_key())).collect();
+        // SAFETY: the target is self, which answers selectSection:.
+        let control = unsafe {
+            NSSegmentedControl::segmentedControlWithLabels_trackingMode_target_action(
+                &NSArray::from_retained_slice(&labels),
+                NSSegmentSwitchTracking::SelectOne,
+                Some(self),
+                Some(sel!(selectSection:)),
+                mtm,
+            )
+        };
+        control.setAccessibilityIdentifier(Some(&NSString::from_str(SECTIONS_IDENTIFIER)));
+        let selected = self.ivars().tabs.get().map_or(0, |tabs| {
+            tabs.selectedTabViewItem()
+                .map_or(0, |item| tabs.indexOfTabViewItem(&item))
+        });
+        control.setSelectedSegment(selected);
+        let _ = self.ivars().segmented.set(control.clone());
+
+        let item = NSToolbarItem::initWithItemIdentifier(
+            NSToolbarItem::alloc(mtm),
+            sections_item_identifier(),
+        );
+        item.setView(Some(&control));
+        item
+    }
+
+    fn show(&self, section: Section) {
+        if let Some(tabs) = self.ivars().tabs.get() {
+            tabs.selectTabViewItemAtIndex(section.index());
+        }
+        if let Some(control) = self.ivars().segmented.get() {
+            control.setSelectedSegment(section.index());
+        }
+    }
+}

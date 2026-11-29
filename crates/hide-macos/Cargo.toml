@@ -1,0 +1,13 @@
+[package]
+name = "hide-macos"
+description = "The macOS parts of HIDE: the engine's traits implemented with ImageIO, the Keychain and files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+hide-core.workspace = true
+
+[lints]
+workspace = true

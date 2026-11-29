@@ -1,0 +1,10 @@
+[package]
+name = "hide-core"
+description = "The portable engine of HIDE: nothing from Apple and no unsafe code (ADR-0001)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
