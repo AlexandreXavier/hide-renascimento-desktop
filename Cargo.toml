@@ -20,11 +20,14 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "NSArray",
     "NSBundle",
     "NSData",
+    "NSFormatter",
     "NSGeometry",
     "NSNotification",
+    "NSNumberFormatter",
     "NSObject",
     "NSString",
     "NSURL",
+    "NSValue",
 ] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
@@ -49,6 +52,7 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSPanel",
     "NSPasteboard",
     "NSPasteboardItem",
+    "NSPopUpButton",
     "NSProgressIndicator",
     "NSResponder",
     "NSRunningApplication",

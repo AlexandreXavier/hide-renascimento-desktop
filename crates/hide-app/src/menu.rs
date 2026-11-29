@@ -75,7 +75,9 @@ fn app_menu(mtm: MainThreadMarker, services: &NSMenu) -> Retained<NSMenu> {
 fn file_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
     let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &tr("Ficheiro"));
     menu.addItem(&item(mtm, &tr("Abrir…"), sel!(openDocument:), "o"));
+    menu.addItem(&NSMenuItem::separatorItem(mtm));
     menu.addItem(&item(mtm, &tr("Fechar"), sel!(performClose:), "w"));
+    menu.addItem(&item(mtm, &tr("Guardar…"), sel!(saveDocument:), "s"));
     menu
 }
 

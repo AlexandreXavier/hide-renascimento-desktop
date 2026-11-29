@@ -64,6 +64,15 @@ define_class!(
             }
         }
 
+        /// Ficheiro → Guardar… (⌘S) goes to the section shown, when it saves a result.
+        #[unsafe(method(saveDocument:))]
+        fn save_document(&self, sender: Option<&AnyObject>) {
+            if let Some(view) = self.shown_view_answering(sel!(saveDocument:)) {
+                // SAFETY: the view answers saveDocument:, which takes the sender.
+                let () = unsafe { msg_send![&*view, saveDocument: sender] };
+            }
+        }
+
         /// Editar → Colar (⌘V) goes to the section shown, when it takes images and nothing in it
         /// is the first responder.
         #[unsafe(method(paste:))]
@@ -77,9 +86,15 @@ define_class!(
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match item.action() {
-                Some(action) if action == sel!(openDocument:) || action == sel!(paste:) => self
-                    .shown_view_answering(action)
-                    .is_some_and(|view| validates(&view, item)),
+                Some(action)
+                    if action == sel!(openDocument:)
+                        || action == sel!(saveDocument:)
+                        || action == sel!(paste:) =>
+                {
+                    // The section says whether it can, now.
+                    self.shown_view_answering(action)
+                        .is_some_and(|view| validates(&view, item))
+                }
                 _ => true,
             }
         }

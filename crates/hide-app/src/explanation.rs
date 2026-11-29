@@ -29,6 +29,11 @@ pub(crate) fn explanation(error: HideError) -> Retained<NSString> {
         HideError::BinaryPayload => {
             tr("O que está oculto nesta imagem não é uma mensagem de texto.")
         }
+        HideError::EmptyMessage => tr("Escreva a mensagem a ocultar."),
+        HideError::CapacityExceeded => tr("A mensagem não cabe nesta imagem."),
+        HideError::VerificationFailed => tr(
+            "Não foi possível conferir a imagem gerada, por isso não foi disponibilizada. Experimente outra imagem.",
+        ),
         HideError::NotForYou => tr(
             "Esta mensagem não é para si: só a identidade a quem foi destinada a consegue extrair. Se criou uma identidade nova neste dispositivo, as mensagens destinadas à anterior já não podem ser extraídas.",
         ),
