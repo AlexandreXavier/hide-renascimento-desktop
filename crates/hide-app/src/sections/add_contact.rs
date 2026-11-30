@@ -1,5 +1,7 @@
 //! «Adicionar contacto», as AddContactView.swift has it on the iPhone: a code and a name, saved as
-//! a contact. Contactos shows it in its column.
+//! a contact. Contactos shows it in its column; Ocultar («Adicionar contacto…») and Extrair
+//! («Guardar como contacto», with the sender's code already in it) show it in a sheet
+//! ([`ask_for_contact`]).
 //!
 //! It takes a link, a code alone or any text that holds one, pasted or typed. The code is checked
 //! as soon as it is whole, and the name is asked for only once the code can be saved: an invalid
@@ -7,18 +9,20 @@
 //! being typed, «not valid» waits until the field is left.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use hide_core::{Contact, HideError};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAccessibility, NSButton, NSControlTextEditingDelegate, NSFont, NSLayoutAttribute,
-    NSResponder, NSStackView, NSTextField, NSTextFieldDelegate, NSUserInterfaceLayoutOrientation,
-    NSView,
+    NSAccessibility, NSBackingStoreType, NSButton, NSControlTextEditingDelegate, NSFont,
+    NSLayoutAttribute, NSPanel, NSResponder, NSStackView, NSTextField, NSTextFieldDelegate,
+    NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowStyleMask,
 };
 use objc2_foundation::{
-    NSInteger, NSNotification, NSObject, NSObjectProtocol, NSRect, NSString, ns_string,
+    NSInteger, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    ns_string,
 };
 
 use super::controls::{button, failure_label, header, label, stack};
@@ -280,6 +284,57 @@ impl AddContactForm {
             }
         }
     }
+}
+
+/// «Adicionar contacto» in a sheet of the window `view` is in, with `code` in it when there is
+/// one. `saved` runs with the contact once it is saved; «Cancelar» closes it with nothing saved.
+pub(super) fn ask_for_contact(
+    view: &NSView,
+    code: Option<&str>,
+    saved: impl Fn(Contact) + 'static,
+) {
+    let Some(parent) = view.window() else { return };
+    let mtm = view.mtm();
+    let form = AddContactForm::new(mtm);
+    let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
+        NSPanel::alloc(mtm),
+        NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(420.0, 300.0)),
+        NSWindowStyleMask::Titled,
+        NSBackingStoreType::Buffered,
+        false,
+    );
+    // SAFETY: the panel is kept by the closure below, not released when it closes.
+    unsafe { panel.setReleasedWhenClosed(false) };
+    let content = NSView::new(mtm);
+    content.addSubview(&form);
+    form.setTranslatesAutoresizingMaskIntoConstraints(false);
+    for constraint in [
+        form.leadingAnchor()
+            .constraintEqualToAnchor_constant(&content.leadingAnchor(), 20.0),
+        form.trailingAnchor()
+            .constraintEqualToAnchor_constant(&content.trailingAnchor(), -20.0),
+        form.topAnchor()
+            .constraintEqualToAnchor_constant(&content.topAnchor(), 20.0),
+        form.bottomAnchor()
+            .constraintEqualToAnchor_constant(&content.bottomAnchor(), -20.0),
+        form.widthAnchor().constraintEqualToConstant(380.0),
+    ] {
+        constraint.setActive(true);
+    }
+    panel.setContentView(Some(&content));
+
+    // The panel is kept until the form closes the sheet; then nothing holds it.
+    let ended: Rc<RefCell<Option<Retained<NSPanel>>>> = Rc::new(RefCell::new(Some(panel.clone())));
+    let window: Retained<NSWindow> = parent.clone();
+    parent.beginSheet_completionHandler(&panel, None);
+    form.start(code, move |contact| {
+        if let Some(panel) = ended.borrow_mut().take() {
+            window.endSheet(&panel);
+        }
+        if let Some(contact) = contact {
+            saved(contact);
+        }
+    });
 }
 
 /// What is wrong with the code in `text`: the iPhone's explanation, with the name a code already
