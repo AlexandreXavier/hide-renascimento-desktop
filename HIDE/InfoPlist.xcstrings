@@ -48,6 +48,30 @@
           }
         }
       }
+    },
+    "PNG or JPEG image" : {
+      "comment" : "Document type name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG or JPEG image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen PNG o JPEG"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem PNG ou JPEG"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

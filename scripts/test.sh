@@ -64,6 +64,23 @@ app_views_png_and_jpeg() {
   [ "$types" = '["public.png","public.jpeg"]' ] && [ "$role" = Viewer ] && [ "$rank" = Alternate ]
 }
 
+# Portuguese, English and Spanish, and English on a Mac in any other language (the development
+# region). Finder and the system name the document type in each (InfoPlist.strings).
+app_speaks_its_languages() {
+  local contents="$derived/Build/Products/Release/HIDE.app/Contents"
+  local languages region type language name
+  languages=$(cd "$contents/Resources" && echo *.lproj)
+  region=$(plutil -extract CFBundleDevelopmentRegion raw "$contents/Info.plist")
+  type=$(plutil -extract CFBundleDocumentTypes.0.CFBundleTypeName raw "$contents/Info.plist")
+  echo "languages: $languages; any other gets: $region"
+  [ "$languages" = "en.lproj es.lproj pt-PT.lproj" ] && [ "$region" = en ] || return 1
+  for language in pt-PT en es; do
+    name=$(plutil -extract "$type" raw "$contents/Resources/$language.lproj/InfoPlist.strings" 2>/dev/null) \
+      || { echo "«$type» has no name in $language"; return 1; }
+    echo "«$type» in $language: $name"
+  done
+}
+
 # Whether this Mac has what signing the app takes: an Apple Development identity and the profile.
 can_sign() {
   security find-identity -v -p codesigning 2>/dev/null | grep -q '"Apple Development: ' \
@@ -112,6 +129,7 @@ case "$target" in
       -destination "generic/platform=macOS" -derivedDataPath "$derived" ${signing[@]+"${signing[@]}"} "$@"
     app_is_universal
     app_views_png_and_jpeg
+    app_speaks_its_languages
     [ ${#signing[@]} -gt 0 ] || app_has_its_entitlements ;;
   ui)
     [ ${#signing[@]} = 0 ] || {
