@@ -76,8 +76,9 @@ app_speaks_its_languages() {
   [ "$languages" = "en.lproj es.lproj pt-PT.lproj" ] && [ "$region" = en ] || return 1
   for language in pt-PT en es; do
     name=$(plutil -extract "$type" raw "$contents/Resources/$language.lproj/InfoPlist.strings" 2>/dev/null) \
-      || { echo "«$type» has no name in $language"; return 1; }
-    echo "«$type» in $language: $name"
+      || { echo "«${type}» has no name in $language"; return 1; }
+    # The braces matter: in a UTF-8 locale, macOS's bash reads the » as part of a bare name.
+    echo "«${type}» in $language: $name"
   done
 }
 
