@@ -1,7 +1,4 @@
 import AppKit
-import CoreGraphics
-import ImageIO
-import UniformTypeIdentifiers
 import XCTest
 
 /// Ocultar from the outside: a photo chosen in a file with ⌘O, a message typed in, and the result,
@@ -238,30 +235,6 @@ final class HideUITests: XCTestCase {
         XCTAssertEqual(editor.value as? String, message, "the editor holds what was typed")
     }
 
-    /// Ficheiro → Guardar… (⌘S) into this test's folder, keeping the name the panel proposes.
-    private func save(in app: XCUIApplication) -> URL {
-        app.typeKey("s", modifierFlags: .command)
-        let panel = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs.firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the save panel appears")
-        let name = panel.textFields.firstMatch
-        // The panel shows «imagem» when the system hides extensions; the file is «imagem.png».
-        let proposed = (name.value as? String) ?? ""
-        XCTAssertTrue(["imagem", "imagem.png"].contains(proposed), "the name says nothing about what the image carries: \(proposed)")
-        // ⌘⇧G asks for a folder, in a field that has the keyboard as soon as it appears.
-        app.typeKey("g", modifierFlags: [.command, .shift])
-        // A text field in recent macOS, a combo box in older ones.
-        let asked = panel.textFields["PathTextField"].waitForExistence(timeout: 10) || panel.comboBoxes.firstMatch.exists
-        XCTAssertTrue(asked, "the panel asks for a folder")
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText(folder.path + "\r")
-        app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 10), "the save panel closes")
-        let file = folder.appendingPathComponent("imagem.png")
-        let written = expectation(for: NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path) }, evaluatedWith: nil)
-        wait(for: [written], timeout: 10)
-        return file
-    }
-
     /// «Fechar» on the result (not the window's close button).
     private func closeResult(in app: XCUIApplication) {
         let close = app.buttons.matching(NSPredicate(format: "title == %@", "Fechar")).firstMatch
@@ -284,25 +257,12 @@ final class HideUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "value == %@", value)).firstMatch
     }
 
-    /// Something like a photo, as a PNG in this test's folder: smooth colour with soft shapes.
     private func photo(width: Int, height: Int) throws -> URL {
-        let context = try XCTUnwrap(CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
-        let colours = [CGColor(red: 0.45, green: 0.62, blue: 0.80, alpha: 1), CGColor(red: 0.85, green: 0.70, blue: 0.45, alpha: 1), CGColor(red: 0.30, green: 0.45, blue: 0.35, alpha: 1)]
-        let gradient = try XCTUnwrap(CGGradient(colorsSpace: nil, colors: colours as CFArray, locations: [0, 0.55, 1]))
-        context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: width, y: height), options: [])
-        for index in 0..<9 {
-            let side = Double(min(width, height)) * (0.18 + 0.05 * Double(index % 4))
-            let x = Double(width) * Double((index * 37) % 100) / 100, y = Double(height) * Double((index * 61) % 100) / 100
-            context.setFillColor(CGColor(red: 0.2 + 0.08 * Double(index), green: 0.75 - 0.06 * Double(index), blue: 0.5, alpha: 0.35))
-            context.fillEllipse(in: CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side))
-        }
-        let file = folder.appendingPathComponent("fotografia-\(width)x\(height).png")
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
-        return file
+        try makePhoto(width: width, height: height, in: folder)
+    }
+
+    /// Ficheiro → Guardar… (⌘S) into this test's folder, with the name the panel proposes.
+    private func save(in app: XCUIApplication) -> URL {
+        saveWithCommandS(in: app, to: folder, expecting: "imagem")
     }
 }

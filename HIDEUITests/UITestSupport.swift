@@ -1,4 +1,7 @@
 import AppKit
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 
 extension XCUIApplication {
@@ -9,13 +12,15 @@ extension XCUIApplication {
     /// never read the person's identity, and an addressed message is not for them.
     nonisolated static let noIdentity = "ui-test-sem-identidade"
 
-    /// HIDE launched in a language of the app: "pt-PT", "en" or "es", with `environment` added
-    /// to its environment. Its contacts are those of `noContacts` and its identity that of
+    /// HIDE launched as on a Mac in `language`, the app's own ("pt-PT", "en", "es") or another,
+    /// with `environment` added to its environment. The language is pinned for this launch only,
+    /// whatever the Mac's own is. Its contacts are those of `noContacts` and its identity that of
     /// `noIdentity` unless `environment` names others.
     @MainActor
     static func hide(in language: String = "pt-PT", environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
-        let locale = ["pt-PT": "pt_PT", "en": "en_GB", "es": "es_ES"][language] ?? language
+        let locales = ["pt-PT": "pt_PT", "en": "en_GB", "es": "es_ES", "es-MX": "es_MX", "fr": "fr_FR"]
+        let locale = locales[language] ?? language
         app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
         app.launchEnvironment["HIDE_UI_TEST_CONTACTS"] = noContacts
         app.launchEnvironment["HIDE_UI_TEST_IDENTITY"] = noIdentity
@@ -98,6 +103,55 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
+    /// Something like a photo, as a PNG in `folder`: smooth colour with soft shapes.
+    @MainActor
+    func makePhoto(width: Int, height: Int, in folder: URL) throws -> URL {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        let colours = [CGColor(red: 0.45, green: 0.62, blue: 0.80, alpha: 1), CGColor(red: 0.85, green: 0.70, blue: 0.45, alpha: 1), CGColor(red: 0.30, green: 0.45, blue: 0.35, alpha: 1)]
+        let gradient = try XCTUnwrap(CGGradient(colorsSpace: nil, colors: colours as CFArray, locations: [0, 0.55, 1]))
+        context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: width, y: height), options: [])
+        for index in 0..<9 {
+            let side = Double(min(width, height)) * (0.18 + 0.05 * Double(index % 4))
+            let x = Double(width) * Double((index * 37) % 100) / 100, y = Double(height) * Double((index * 61) % 100) / 100
+            context.setFillColor(CGColor(red: 0.2 + 0.08 * Double(index), green: 0.75 - 0.06 * Double(index), blue: 0.5, alpha: 0.35))
+            context.fillEllipse(in: CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side))
+        }
+        let file = folder.appendingPathComponent("fotografia-\(width)x\(height).png")
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return file
+    }
+
+    /// Saves with ⌘S into `folder`, keeping the name the panel proposes, which must be `name`
+    /// (with or without «.png»), and gives the file written.
+    @MainActor
+    func saveWithCommandS(in app: XCUIApplication, to folder: URL, expecting name: String) -> URL {
+        app.typeKey("s", modifierFlags: .command)
+        let panel = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs.firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the save panel appears")
+        // The panel shows «imagem» when the system hides extensions; the file is «imagem.png».
+        let proposed = (panel.textFields.firstMatch.value as? String) ?? ""
+        XCTAssertTrue([name, "\(name).png"].contains(proposed),
+                      "the name says nothing about what the image carries, in the language of the app: \(proposed)")
+        // ⌘⇧G asks for a folder, in a field that has the keyboard as soon as it appears.
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        // A text field in recent macOS, a combo box in older ones.
+        let asked = panel.textFields["PathTextField"].waitForExistence(timeout: 10) || panel.comboBoxes.firstMatch.exists
+        XCTAssertTrue(asked, "the panel asks for a folder")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(folder.path + "\r")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 10), "the save panel closes")
+        let file = folder.appendingPathComponent("\(name).png")
+        let written = expectation(for: NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path) }, evaluatedWith: nil)
+        wait(for: [written], timeout: 10)
+        return file
+    }
+
     /// Puts on the clipboard one item with the data of each type, as the app it came from would.
     /// The person's clipboard is put back after the test.
     @MainActor
