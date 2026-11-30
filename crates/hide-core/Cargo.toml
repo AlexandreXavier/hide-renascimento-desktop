@@ -12,6 +12,7 @@ crc32fast.workspace = true
 secp256k1.workspace = true
 getrandom.workspace = true
 qrcode.workspace = true
+rxing.workspace = true
 sha2.workspace = true
 hkdf.workspace = true
 hmac.workspace = true

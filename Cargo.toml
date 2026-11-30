@@ -3,6 +3,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/hide-core", "crates/hide-macos", "crates/hide-app"]
+# A stand-in for a dependency of a dependency, below ([patch.crates-io]).
+exclude = ["crates/stubs"]
 
 [workspace.package]
 version = "1.0.0"
@@ -142,8 +144,23 @@ hmac = { version = "=0.13.0", default-features = false }
 chacha20 = { version = "=0.10.2", default-features = false, features = ["cipher"] }
 # hide-core: the QR of «O meu código», with no image library.
 qrcode = { version = "=0.15.0", default-features = false }
-# The tests read the QR back; the app reads QR codes in images from the contacts ticket on.
+# hide-core: reads the QR of another person's code in an image. A port of ZXing; encoding_rs is
+# what it takes to build.
+rxing = { version = "=0.9.4", default-features = false, features = [
+    "decoders",
+    "encoding_rs",
+    "multi_barcode_readers",
+    "qrcode",
+] }
+# The tests read the QR of «O meu código» back with a second reader. Not in the app: part of it is
+# under ISC.
 rqrr = { version = "=0.11.0", default-features = false }
+
+# rxing's chrono asks iana-time-zone for the Mac's time zone through CoreFoundation, which would
+# put a crate of Apple's frameworks among the portable engine's dependencies (ADR-0001). Nothing
+# here asks for the time zone: the stand-in answers that there is none.
+[patch.crates-io]
+iana-time-zone = { path = "crates/stubs/iana-time-zone" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

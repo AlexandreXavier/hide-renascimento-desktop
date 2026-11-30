@@ -40,6 +40,10 @@ pub enum HideError {
     IdentityUnavailable,
     /// The text holds no valid code.
     InvalidCode,
+    /// No QR code could be read in the image.
+    NoQrCode,
+    /// The QR code read in the image holds no valid code.
+    QrWithoutCode,
     /// The code is already saved as a contact.
     DuplicateContact,
     /// The code is this device's own.
@@ -73,6 +77,8 @@ impl HideError {
             HideError::UnsupportedVersion => "UNSUPPORTED_VERSION",
             HideError::IdentityUnavailable => "IDENTITY_UNAVAILABLE",
             HideError::InvalidCode => "INVALID_CODE",
+            HideError::NoQrCode => "NO_QR_CODE",
+            HideError::QrWithoutCode => "QR_WITHOUT_CODE",
             HideError::DuplicateContact => "DUPLICATE_CONTACT",
             HideError::OwnCode => "OWN_CODE",
             HideError::NameRequired => "NAME_REQUIRED",

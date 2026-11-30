@@ -11,6 +11,7 @@
 //! - [`Contacts`]: the other people's codes saved under a name, kept by a [`ContactsStorage`], and
 //!   the verification number of each.
 //! - [`qr_png`]: the QR of a code's link, for «O meu código».
+//! - [`QrReader`]: the code in the QR of an image, to save the other person as a contact.
 //! - [`HideError`]: why there is no result, with the HIDE web's codes.
 #![forbid(unsafe_code)]
 
@@ -26,6 +27,7 @@ mod keys;
 mod nip44;
 mod png;
 mod qr;
+mod qr_reader;
 mod sealed;
 
 pub use contacts::{Contact, Contacts, ContactsStorage, MemoryContactsStorage};
@@ -35,3 +37,4 @@ pub use hide::{ExtractedMessage, HiddenImage, Hide, Kind};
 pub use identity::{Identity, IdentityStorage, MemoryIdentityStorage, StorageError};
 pub use image::{ImageDecoder, PixelImage, Size};
 pub use qr::qr_png;
+pub use qr_reader::QrReader;

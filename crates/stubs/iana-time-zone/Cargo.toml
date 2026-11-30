@@ -1,0 +1,12 @@
+# Stands in for the crates.io iana-time-zone (the workspace's [patch.crates-io] says why).
+[package]
+name = "iana-time-zone"
+description = "A stand-in that knows no time zone, so that nothing of Apple's reaches the engine."
+version = "0.1.65"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+# chrono asks for it.
+fallback = []

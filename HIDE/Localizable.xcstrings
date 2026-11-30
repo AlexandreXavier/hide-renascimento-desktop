@@ -2951,6 +2951,54 @@
           }
         }
       }
+    },
+    "Não foi encontrado nenhum QR nesta imagem." : {
+      "comment" : "«Adicionar contacto» on the Mac: an image with no QR code to read",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No QR code was found in this image."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado ningún QR en esta imagen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi encontrado nenhum QR nesta imagem."
+          }
+        }
+      }
+    },
+    "Este QR não tem um código HIDE. Use o QR de «O meu código», na app ou na HIDE web." : {
+      "comment" : "«Adicionar contacto» on the Mac: the iPhone's text for a QR without a code, for an image rather than the camera",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This QR has no HIDE code. Use the QR in “My code”, in the app or in the HIDE web."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este QR no tiene un código HIDE. Usa el QR de «Mi código», en la app o en HIDE web."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este QR não tem um código HIDE. Use o QR de «O meu código», na app ou na HIDE web."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
