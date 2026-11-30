@@ -87,7 +87,8 @@ app_has_its_groups() {
   local entitlements keychain apps
   entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
   keychain=$(plutil -extract keychain-access-groups json -o - - <<< "$entitlements" 2>/dev/null || true)
-  apps=$(plutil -extract com.apple.security.application-groups json -o - - <<< "$entitlements" 2>/dev/null || true)
+  # The dots of the key are escaped: plutil reads a dot as a step into the plist.
+  apps=$(plutil -extract 'com\.apple\.security\.application-groups' json -o - - <<< "$entitlements" 2>/dev/null || true)
   echo "keychain groups: ${keychain:-none}; app groups: ${apps:-none}"
   [ "$keychain" = '["635BWCCT3R.uk.hideapp.hide"]' ] && [ "$apps" = '["group.uk.hideapp.hide"]' ]
 }
