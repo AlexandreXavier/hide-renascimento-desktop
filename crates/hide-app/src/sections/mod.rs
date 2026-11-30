@@ -10,6 +10,7 @@ mod dragged_out;
 mod extract;
 mod hide;
 
+pub(crate) use contacts::ContactsView;
 pub(crate) use extract::ExtractView;
 pub use hide::flow::{Blocker, CoverState, HideFlow, HideStage, Ticket};
 

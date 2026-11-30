@@ -39,6 +39,22 @@ extension XCUIApplication {
         return hide(environment: environment)
     }
 
+    /// Delivers `link` to this running instance as a universal link arrives: the test runner is
+    /// sandboxed, and the system opens no https link with an app for it, nor can a test have a
+    /// click on one reach this build. A Debug build launched with `HIDE_UI_TEST_UNIVERSAL_LINKS=1`
+    /// takes it from a distributed notification named for its UI test identity, which no other
+    /// instance listens to, and hands it to its delegate as a browsing activity. Nothing is
+    /// launched.
+    @MainActor
+    func receiveUniversalLink(_ link: String) throws {
+        XCTAssertEqual(launchEnvironment["HIDE_UI_TEST_UNIVERSAL_LINKS"], "1", "this instance takes no links")
+        XCTAssertNotEqual(state, .notRunning, "HIDE is closed")
+        let identity = try XCTUnwrap(launchEnvironment["HIDE_UI_TEST_IDENTITY"])
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("uk.hideapp.hide.universal-link.\(identity)"), object: link, userInfo: nil,
+            deliverImmediately: true)
+    }
+
     /// The segmented control of the toolbar that chooses the section.
     @MainActor
     var sections: XCUIElement {

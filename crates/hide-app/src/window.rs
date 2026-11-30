@@ -15,9 +15,9 @@ use objc2_foundation::{
     NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
 };
 
-use crate::sections::{self, ExtractView};
+use crate::sections::{self, ContactsView, ExtractView};
 use crate::text::tr;
-use crate::{ReceivedImage, Section};
+use crate::{ContactLink, ReceivedImage, Section};
 
 /// The accessibility identifier of the segmented control, as on the iPhone, for the UI tests.
 const SECTIONS_IDENTIFIER: &str = "seccoes";
@@ -231,6 +231,24 @@ impl MainWindowController {
         }
         // SAFETY: a nil sender is allowed.
         unsafe { self.showWindow(None) };
+    }
+
+    /// A contact link the app was opened with: the window comes forward on Contactos, with
+    /// «Adicionar contacto» filled in from it, in place of one already open. The other sections
+    /// keep what they had.
+    pub(crate) fn open_link(&self, link: &ContactLink) {
+        self.show(Section::Contacts);
+        if let Some(contacts) = self.contacts_view() {
+            contacts.add_contact(link.text());
+        }
+        // SAFETY: a nil sender is allowed.
+        unsafe { self.showWindow(None) };
+    }
+
+    fn contacts_view(&self) -> Option<Retained<ContactsView>> {
+        self.section_view(Section::Contacts)?
+            .downcast::<ContactsView>()
+            .ok()
     }
 
     fn section_view(&self, section: Section) -> Option<Retained<NSView>> {

@@ -6,6 +6,7 @@
 //! - `sections`: one module per section, each giving the root view of its section; Ocultar's steps
 //!   are its `HideFlow`.
 //! - `received`: an image dragged in, pasted, dropped on the Dock or opened with «Abrir com».
+//! - `links`: a contact link the app is opened with.
 //! - `files`: the folders the app writes in its temporary folder, and the name of the result.
 //! - `sharing`: Partilhar, the result of Ocultar handed to a sharing service as its file.
 //! - `identity`: the identity of this Mac, in the Keychain.
@@ -22,6 +23,7 @@ mod contacts;
 mod explanation;
 mod files;
 mod identity;
+mod links;
 mod menu;
 mod received;
 mod section;
@@ -31,6 +33,7 @@ mod text;
 mod window;
 
 pub use app::hide_main;
+pub use links::ContactLink;
 pub use received::{Arrival, Dropped, Paste, PromisedFile, ReceivedImage};
 pub use section::Section;
 pub use sections::{Blocker, CoverState, HideFlow, HideStage, Ticket};

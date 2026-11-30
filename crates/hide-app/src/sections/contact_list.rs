@@ -2,7 +2,8 @@
 //! ContactDetailView.swift have it on the iPhone: the list by name, «Adicionar contacto», and the
 //! contact chosen in the list.
 //!
-//! «Adicionar contacto» is the [`AddContactForm`], shown in the column in place of the contact.
+//! «Adicionar contacto» is the [`AddContactForm`], shown in the column in place of the contact. A
+//! contact link the app is opened with fills it in.
 //!
 //! A contact shows its name and its code, «Mudar o nome» and «Substituir código» (each in a
 //! sheet), the verification number with «Verificado», and «Apagar contacto», after a confirmation.
@@ -78,7 +79,7 @@ define_class!(
     impl ContactList {
         #[unsafe(method(addContact:))]
         fn add_contact(&self, _sender: Option<&AnyObject>) {
-            self.start_adding();
+            self.start_adding(None);
         }
 
         #[unsafe(method(renameContact:))]
@@ -424,7 +425,9 @@ impl ContactList {
         failure_label.setHidden(false);
     }
 
-    fn start_adding(&self) {
+    /// «Adicionar contacto» in place of the contact chosen: empty, or with `code` in it, as
+    /// from a link. One already open starts again.
+    pub(super) fn start_adding(&self, code: Option<&str>) {
         let ivars = self.ivars();
         *ivars.chosen.borrow_mut() = None;
         ivars.reloading.set(true);
@@ -434,7 +437,7 @@ impl ContactList {
         ivars.adding.setHidden(false);
         self.show_chosen();
         let weak = Weak::from_retained(&self.retain());
-        ivars.adding.start(None, move |saved| {
+        ivars.adding.start(code, move |saved| {
             let Some(this) = weak.load() else { return };
             this.ivars().adding.setHidden(true);
             match saved {

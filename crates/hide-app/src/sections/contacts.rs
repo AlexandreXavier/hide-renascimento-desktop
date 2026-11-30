@@ -48,7 +48,7 @@ define_class!(
     #[thread_kind = MainThreadOnly]
     #[name = "HIDEContactsView"]
     #[ivars = Ivars]
-    struct ContactsView;
+    pub(crate) struct ContactsView;
 
     impl ContactsView {
         #[unsafe(method(createIdentity:))]
@@ -198,6 +198,12 @@ impl ContactsView {
         });
         this.show(identity().code());
         this
+    }
+
+    /// «Adicionar contacto» filled in from `text`, a contact link the app was opened with, in
+    /// place of one already open.
+    pub(crate) fn add_contact(&self, text: &str) {
+        self.ivars().contacts.start_adding(Some(text));
     }
 
     /// Shows the code of the identity, or what creating one means when there is none, with why
