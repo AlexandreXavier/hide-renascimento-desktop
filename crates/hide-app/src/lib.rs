@@ -8,6 +8,7 @@
 //! - `received`: an image dragged in, pasted, dropped on the Dock or opened with «Abrir com».
 //! - `files`: the folders the app writes in its temporary folder, and the name of the result.
 //! - `sharing`: Partilhar, the result of Ocultar handed to a sharing service as its file.
+//! - `identity`: the identity of this Mac, in the Keychain.
 //! - `explanation`: the text of each error of the engine.
 //! - `text`: `tr("…")`, the texts from HIDE/Localizable.xcstrings.
 //!
@@ -16,6 +17,7 @@
 mod app;
 mod explanation;
 mod files;
+mod identity;
 mod menu;
 mod received;
 mod section;

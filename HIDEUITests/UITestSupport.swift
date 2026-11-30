@@ -2,14 +2,26 @@ import AppKit
 import XCTest
 
 extension XCUIApplication {
-    /// HIDE launched in a language of the app: "pt-PT", "en" or "es".
+    /// HIDE launched in a language of the app: "pt-PT", "en" or "es", with `environment` added
+    /// to its environment.
     @MainActor
-    static func hide(in language: String = "pt-PT") -> XCUIApplication {
+    static func hide(in language: String = "pt-PT", environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         let locale = ["pt-PT": "pt_PT", "en": "en_GB", "es": "es_ES"][language] ?? language
         app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.launchEnvironment.merge(environment) { _, new in new }
         app.launch()
         return app
+    }
+
+    /// HIDE launched with a Keychain item of the test's own for the identity, `ui-test-…`, so the
+    /// person's identity is never created nor removed (a Debug build only); with `forget`, the app
+    /// removes that item as it starts.
+    @MainActor
+    static func hide(identity account: String, forget: Bool = false) -> XCUIApplication {
+        var environment = ["HIDE_UI_TEST_IDENTITY": account]
+        if forget { environment["HIDE_UI_TEST_FORGET_IDENTITY"] = "1" }
+        return hide(environment: environment)
     }
 
     /// The segmented control of the toolbar that chooses the section.
