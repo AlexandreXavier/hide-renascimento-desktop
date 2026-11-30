@@ -40,13 +40,27 @@ fn the_app_opens_on_ocultar() {
 /// takes no image, sends it to Extrair.
 #[test]
 fn an_image_pasted_in_contactos_goes_to_extrair() {
-    assert_eq!(Section::Hide.where_a_pasted_image_goes(), Section::Hide);
+    for adding_contact in [false, true] {
+        assert_eq!(
+            Section::Hide.where_a_pasted_image_goes(adding_contact),
+            Section::Hide
+        );
+        assert_eq!(
+            Section::Extract.where_a_pasted_image_goes(adding_contact),
+            Section::Extract
+        );
+    }
     assert_eq!(
-        Section::Extract.where_a_pasted_image_goes(),
+        Section::Contacts.where_a_pasted_image_goes(false),
         Section::Extract
     );
+}
+
+/// While «Adicionar contacto» is open in Contactos, the image's QR is read there.
+#[test]
+fn an_image_pasted_while_a_contact_is_added_stays_in_contactos() {
     assert_eq!(
-        Section::Contacts.where_a_pasted_image_goes(),
-        Section::Extract
+        Section::Contacts.where_a_pasted_image_goes(true),
+        Section::Contacts
     );
 }

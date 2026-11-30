@@ -11,8 +11,8 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAccessibility, NSButton, NSColor, NSFont, NSImageScaling, NSImageView, NSLayoutAttribute,
-    NSPasteboard, NSPasteboardTypeString, NSResponder, NSSharingServicePicker, NSStackView,
-    NSTextField, NSUserInterfaceLayoutOrientation, NSView,
+    NSMenuItem, NSPasteboard, NSPasteboardTypeString, NSResponder, NSSharingServicePicker,
+    NSStackView, NSTextField, NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_foundation::{
     NSArray, NSObject, NSObjectProtocol, NSRect, NSRectEdge, NSSize, NSString, NSURL,
@@ -56,6 +56,36 @@ define_class!(
             match identity().create() {
                 Ok(_) => changes::announce(Change::Identity),
                 Err(error) => self.show(Err(error)),
+            }
+        }
+
+        /// Ficheiro → Abrir… (⌘O), which the window passes on to the section shown: the image
+        /// whose QR «Adicionar contacto» reads.
+        #[unsafe(method(openDocument:))]
+        fn open_document(&self, _sender: Option<&AnyObject>) {
+            if let Some(form) = self.ivars().contacts.adding_form() {
+                form.choose_qr_image();
+            }
+        }
+
+        /// Editar → Colar (⌘V) while «Adicionar contacto» is open and nothing in it is the first
+        /// responder: the image on the clipboard, whose QR it reads.
+        #[unsafe(method(paste:))]
+        fn paste(&self, _sender: Option<&AnyObject>) {
+            if let Some(form) = self.ivars().contacts.adding_form() {
+                form.paste_qr();
+            }
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            let form = self.ivars().contacts.adding_form();
+            match item.action() {
+                Some(action) if action == sel!(openDocument:) => form.is_some(),
+                Some(action) if action == sel!(paste:) => {
+                    form.is_some_and(|form| form.can_paste_qr())
+                }
+                _ => true,
             }
         }
 
@@ -198,6 +228,11 @@ impl ContactsView {
         });
         this.show(identity().code());
         this
+    }
+
+    /// Whether «Adicionar contacto» is open.
+    pub(crate) fn is_adding_contact(&self) -> bool {
+        self.ivars().contacts.adding_form().is_some()
     }
 
     /// «Adicionar contacto» filled in from `text`, a contact link the app was opened with, in

@@ -320,6 +320,12 @@ impl ContactList {
         unsafe { self.ivars().create_identity.setTarget(Some(target)) };
     }
 
+    /// «Adicionar contacto», while it is open.
+    pub(super) fn adding_form(&self) -> Option<&AddContactForm> {
+        let adding = &*self.ivars().adding;
+        (!adding.isHidden()).then_some(adding)
+    }
+
     /// The identity was created, or could not be read: the verification follows it.
     pub(super) fn identity_changed(&self) {
         self.show_chosen();

@@ -61,10 +61,15 @@ extension XCUIApplication {
         radioGroups["seccoes"]
     }
 
-    /// Chooses `file` with Ficheiro → Abrir… (⌘O): in the open panel, ⌘⇧G takes the path.
+    /// Chooses `file` with Ficheiro → Abrir… (⌘O), or the button given: in the open panel, ⌘⇧G
+    /// takes the path.
     @MainActor
-    func choose(file: URL) {
-        typeKey("o", modifierFlags: .command)
+    func choose(file: URL, with button: XCUIElement? = nil) {
+        if let button {
+            button.click()
+        } else {
+            typeKey("o", modifierFlags: .command)
+        }
         let panel = sheets.firstMatch.exists ? sheets.firstMatch : dialogs.firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "the open panel appears")
         typeKey("g", modifierFlags: [.command, .shift])

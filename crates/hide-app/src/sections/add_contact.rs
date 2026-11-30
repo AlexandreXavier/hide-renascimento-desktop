@@ -7,8 +7,14 @@
 //! as soon as it is whole, and the name is asked for only once the code can be saved: an invalid
 //! code, one already saved (with its name) or this Mac's own is explained first. While a code is
 //! being typed, «not valid» waits until the field is left.
+//!
+//! The code also comes from the QR the other person shows, read in an image ([`qr`]) where the
+//! iPhone uses the camera (ADR-0005).
 
-use std::cell::{Cell, RefCell};
+mod field;
+mod qr;
+
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 use hide_core::{Contact, HideError};
@@ -16,8 +22,9 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAccessibility, NSBackingStoreType, NSButton, NSControlTextEditingDelegate, NSFont,
-    NSLayoutAttribute, NSPanel, NSResponder, NSStackView, NSTextField, NSTextFieldDelegate,
+    NSAccessibility, NSBackingStoreType, NSButton, NSControlTextEditingDelegate, NSDragOperation,
+    NSDraggingDestination, NSDraggingInfo, NSFont, NSLayoutAttribute, NSMenuItem, NSPanel,
+    NSResponder, NSStackView, NSTextField, NSTextFieldDelegate, NSTextView,
     NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowStyleMask,
 };
 use objc2_foundation::{
@@ -30,6 +37,7 @@ use crate::changes::{self, Change};
 use crate::contacts::contacts;
 use crate::explanation::explanation;
 use crate::text::{format, tr};
+use crate::{Dropped, FormField};
 
 /// The accessibility identifiers of the iPhone, for the UI tests.
 const CODE_IDENTIFIER: &str = "codigo-do-contacto";
@@ -45,6 +53,10 @@ pub(crate) struct Ivars {
     code_length: Cell<usize>,
     code_hint: Retained<NSTextField>,
     code_problem: Retained<NSTextField>,
+    /// The QR image being read: a newer one, or anything typed, makes it no longer wanted.
+    reading: Cell<u64>,
+    /// The text views the code and the name are typed in.
+    editors: OnceCell<[Retained<NSTextView>; 2]>,
     name: Retained<NSTextField>,
     failure: Retained<NSTextField>,
     save: Retained<NSButton>,
@@ -68,6 +80,42 @@ define_class!(
         fn save_contact(&self, _sender: Option<&AnyObject>) {
             self.save();
         }
+
+        #[unsafe(method(readQRImage:))]
+        fn read_qr_image(&self, _sender: Option<&AnyObject>) {
+            self.choose_qr_image();
+        }
+
+        /// Ficheiro → Abrir… (⌘O) in the sheet.
+        #[unsafe(method(openDocument:))]
+        fn open_document(&self, _sender: Option<&AnyObject>) {
+            self.choose_qr_image();
+        }
+
+        /// Editar → Colar (⌘V) while neither field is being typed in.
+        #[unsafe(method(paste:))]
+        fn paste(&self, _sender: Option<&AnyObject>) {
+            self.paste_qr();
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            item.action() != Some(sel!(paste:)) || self.can_paste_qr()
+        }
+    }
+
+    /// An image dragged onto the form, from Finder, Fotografias, a screenshot's thumbnail or any
+    /// other app.
+    unsafe impl NSDraggingDestination for AddContactForm {
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            self.qr_drag_operation(&sender.draggingPasteboard())
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag_operation(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            self.drop_qr(&sender.draggingPasteboard())
+        }
     }
 
     unsafe impl NSObjectProtocol for AddContactForm {}
@@ -76,6 +124,7 @@ define_class!(
         #[unsafe(method(controlTextDidChange:))]
         fn control_text_did_change(&self, notification: &NSNotification) {
             if self.is_code_field(notification) {
+                self.stop_reading();
                 let length = self.ivars().code.stringValue().length();
                 let pasted = length > self.ivars().code_length.get() + 1;
                 self.ivars().code_length.set(length);
@@ -105,11 +154,8 @@ impl AddContactForm {
         let code = text_field(&tr("Ligação ou código"), CODE_IDENTIFIER, mtm);
         code.setFont(NSFont::userFixedPitchFontOfSize(NSFont::smallSystemFontSize()).as_deref());
         for_codes(&code);
-        let code_hint = label(
-            &tr("Cole a ligação ou o código que a pessoa partilhou consigo."),
-            true,
-            mtm,
-        );
+        let read_qr = button(&tr("Ler QR de uma imagem…"), sel!(readQRImage:), mtm);
+        let code_hint = label(&hint(), true, mtm);
         let code_problem = failure_label(mtm);
         code_problem.setAccessibilityIdentifier(Some(&NSString::from_str(PROBLEM_IDENTIFIER)));
         let name = text_field(&tr("Nome"), NAME_IDENTIFIER, mtm);
@@ -128,6 +174,8 @@ impl AddContactForm {
             code_length: Cell::new(0),
             code_hint,
             code_problem,
+            reading: Cell::new(0),
+            editors: OnceCell::new(),
             name,
             failure,
             save,
@@ -136,7 +184,7 @@ impl AddContactForm {
         // SAFETY: initWithFrame: is NSView's designated initialiser.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
         let ivars = this.ivars();
-        for control in [&cancel, &ivars.save] {
+        for control in [&cancel, &ivars.save, &read_qr] {
             // SAFETY: the form answers the buttons' actions, and keeps them alive.
             unsafe { control.setTarget(Some(&this)) };
         }
@@ -149,10 +197,11 @@ impl AddContactForm {
 
         this.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
         this.setAlignment(NSLayoutAttribute::Leading);
-        let views: [&NSView; 9] = [
+        let views: [&NSView; 10] = [
             &title,
             &header(&tr("Código"), mtm),
             &ivars.code,
+            &read_qr,
             &ivars.code_hint,
             &ivars.code_problem,
             &header(&tr("Nome"), mtm),
@@ -172,13 +221,27 @@ impl AddContactForm {
                 .constraintEqualToAnchor(&this.widthAnchor())
                 .setActive(true);
         }
+        this.registerForDraggedTypes(&Dropped::dragged_types());
+        let _ = this.ivars().editors.set([
+            field::editor(FormField::Code, mtm),
+            field::editor(FormField::Name, mtm),
+        ]);
         this
+    }
+
+    /// The text view `field` is typed in, when it is one of the form's fields.
+    fn field_editor(&self, field: &NSView) -> Option<Retained<NSTextView>> {
+        let ivars = self.ivars();
+        let fields: [&NSView; 2] = [&ivars.code, &ivars.name];
+        let at = fields.iter().position(|&own| std::ptr::eq(own, field))?;
+        ivars.editors.get().map(|editors| editors[at].clone())
     }
 
     /// Empty again, or with `code` in it, checked at once as one that arrives whole; the code
     /// field takes the keyboard. `done` runs once, when the form is saved or cancelled.
     pub(super) fn start(&self, code: Option<&str>, done: impl Fn(Option<Contact>) + 'static) {
         let ivars = self.ivars();
+        self.stop_reading();
         *ivars.done.borrow_mut() = Some(Box::new(done));
         ivars
             .code
@@ -198,6 +261,7 @@ impl AddContactForm {
     }
 
     fn finish(&self, saved: Option<Contact>) {
+        self.stop_reading();
         if let Some(window) = self.window() {
             window.makeFirstResponder(None);
         }
@@ -252,6 +316,7 @@ impl AddContactForm {
                 .setStringValue(&code_explanation(problem, code));
         }
         ivars.code_problem.setHidden(problem.is_none());
+        ivars.code_hint.setStringValue(&hint());
         ivars.code_hint.setHidden(problem.is_some());
     }
 
@@ -377,12 +442,19 @@ pub(super) fn for_codes(field: &NSTextField) {
     }
 }
 
+/// What the code field takes, said under it.
+fn hint() -> Retained<NSString> {
+    tr(
+        "Cole a ligação ou o código que a pessoa partilhou consigo, ou uma imagem com o QR dela, que também pode arrastar para aqui.",
+    )
+}
+
 fn text_field(
     placeholder: &NSString,
     identifier: &str,
     mtm: MainThreadMarker,
 ) -> Retained<NSTextField> {
-    let field = NSTextField::textFieldWithString(&NSString::new(), mtm);
+    let field = field::new(mtm);
     field.setPlaceholderString(Some(placeholder));
     field.setAccessibilityIdentifier(Some(&NSString::from_str(identifier)));
     field

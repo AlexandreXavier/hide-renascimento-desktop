@@ -7,12 +7,13 @@ use std::ptr::NonNull;
 use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 
+use hide_core::Contacts;
 use objc2::rc::Retained;
 use objc2::runtime::AnyClass;
 use objc2::{ClassType, Message};
 use objc2_app_kit::{
     NSFilePromiseReceiver, NSImage, NSPasteboard, NSPasteboardType, NSPasteboardTypeFileURL,
-    NSURLNSPasteboardSupport,
+    NSPasteboardTypeString, NSURLNSPasteboardSupport,
 };
 use objc2_foundation::{NSArray, NSDictionary, NSError, NSOperationQueue, NSString, NSURL};
 use objc2_uniform_type_identifiers::{UTType, UTTypeImage, UTTypeJPEG, UTTypePNG, UTTypeText};
@@ -266,6 +267,57 @@ impl Paste {
             Paste::Cover
         } else {
             Paste::Nothing
+        }
+    }
+}
+
+/// A field of «Adicionar contacto».
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormField {
+    Code,
+    Name,
+}
+
+/// What ⌘V, or a drop, does in «Adicionar contacto», where a code and a name are typed and an
+/// image is read for the QR of a code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormPaste {
+    /// The image's QR is read.
+    Qr,
+    /// The field pastes as any text field does.
+    Text,
+    /// Nothing to paste.
+    Nothing,
+}
+
+impl FormPaste {
+    /// A file or an image is read for its QR, except for words that belong in `field`, the one
+    /// being typed in: in the code, words that hold a code (a link copied with a picture of it);
+    /// in the name, any words. A file copied in Finder brings its name as text too, and is read
+    /// all the same. Outside the fields only an image does anything.
+    pub fn of(pasteboard: &NSPasteboard, field: Option<FormField>) -> FormPaste {
+        if !ReceivedImage::is_offered_by(pasteboard) {
+            return match field {
+                Some(_) => FormPaste::Text,
+                None => FormPaste::Nothing,
+            };
+        }
+        // SAFETY: constants of AppKit.
+        let (file, text) = unsafe { (NSPasteboardTypeFileURL, NSPasteboardTypeString) };
+        let has_file = types_of(pasteboard).iter().any(|kind| &**kind == file);
+        let words = pasteboard
+            .stringForType(text)
+            .filter(|_| !has_file)
+            .map(|words| words.to_string());
+        let belong = match (field, words) {
+            (Some(FormField::Code), Some(words)) => Contacts::contains_code(&words),
+            (Some(FormField::Name), Some(words)) => !words.trim().is_empty(),
+            _ => false,
+        };
+        if belong {
+            FormPaste::Text
+        } else {
+            FormPaste::Qr
         }
     }
 }

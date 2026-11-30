@@ -74,7 +74,8 @@ define_class!(
         }
 
         /// Editar → Colar (⌘V) goes to the section shown, when it takes images and nothing in it
-        /// is the first responder. In Contactos, an image goes to Extrair.
+        /// is the first responder. In Contactos, an image goes to Extrair, unless «Adicionar
+        /// contacto» is open there.
         #[unsafe(method(paste:))]
         fn paste(&self, sender: Option<&AnyObject>) {
             if self.pasted_image_goes_elsewhere() {
@@ -265,8 +266,11 @@ impl MainWindowController {
 
     /// Whether an image pasted now goes to another section than the one shown.
     fn pasted_image_goes_elsewhere(&self) -> bool {
+        let adding_contact = self
+            .contacts_view()
+            .is_some_and(|contacts| contacts.is_adding_contact());
         self.shown()
-            .is_some_and(|shown| shown.where_a_pasted_image_goes() != shown)
+            .is_some_and(|shown| shown.where_a_pasted_image_goes(adding_contact) != shown)
     }
 
     /// The root view of the section shown, if it answers `action`.

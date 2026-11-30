@@ -34,7 +34,7 @@ mod window;
 
 pub use app::hide_main;
 pub use links::ContactLink;
-pub use received::{Arrival, Dropped, Paste, PromisedFile, ReceivedImage};
+pub use received::{Arrival, Dropped, FormField, FormPaste, Paste, PromisedFile, ReceivedImage};
 pub use section::Section;
 pub use sections::{Blocker, CoverState, HideFlow, HideStage, Ticket};
 pub use sharing::Sharing;

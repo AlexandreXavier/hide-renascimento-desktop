@@ -2999,6 +2999,78 @@
           }
         }
       }
+    },
+    "Ler QR de uma imagem…" : {
+      "comment" : "«Adicionar contacto» on the Mac: the button that opens the panel to choose an image with a QR",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read QR from an image…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer QR de una imagen…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler QR de uma imagem…"
+          }
+        }
+      }
+    },
+    "Cole a ligação ou o código que a pessoa partilhou consigo, ou uma imagem com o QR dela, que também pode arrastar para aqui." : {
+      "comment" : "«Adicionar contacto» on the Mac: under the code, what it takes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the link or the code the person shared with you, or an image with their QR, which you can also drag here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega el enlace o el código que la persona compartió contigo, o una imagen con su QR, que también puedes arrastrar aquí."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cole a ligação ou o código que a pessoa partilhou consigo, ou uma imagem com o QR dela, que também pode arrastar para aqui."
+          }
+        }
+      }
+    },
+    "A ler o QR…" : {
+      "comment" : "«Adicionar contacto» on the Mac: while the QR in an image is read",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the QR…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo el QR…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ler o QR…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
