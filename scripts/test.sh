@@ -8,10 +8,10 @@
 # ARGS go to xcodebuild, e.g. CODE_SIGNING_ALLOWED=NO, or -only-testing:HIDEUITests/SectionsUITests.
 # Set HIDE_DERIVED_DATA to put Xcode's build elsewhere, and CARGO_TARGET_DIR for cargo's.
 #
-# Signing: the Keychain group of the identity needs the app signed with the development profile
-# «HIDE para Mac Development» and an Apple Development identity of the team. Where both are
-# installed the app is signed with them; elsewhere, as on CI, it is built unsigned, and the UI tests
-# refuse to run. HIDE_SIGN=yes or HIDE_SIGN=no decides instead of looking.
+# Signing: the Keychain group of the identity and the app group of the contacts need the app signed
+# with the development profile «HIDE para Mac Development» and an Apple Development identity of the
+# team. Where both are installed the app is signed with them; elsewhere, as on CI, it is built
+# unsigned, and the UI tests refuse to run. HIDE_SIGN=yes or HIDE_SIGN=no decides instead of looking.
 # Exit status is the tests' own.
 set -euo pipefail
 
@@ -81,14 +81,15 @@ for arg in "$@"; do
   [ "$arg" != CODE_SIGNING_ALLOWED=NO ] || signing=(CODE_SIGNING_ALLOWED=NO)
 done
 
-# The app signed carries the Keychain group of the identity.
-app_has_keychain_group() {
+# The app signed carries the Keychain group of the identity and the app group of the contacts.
+app_has_its_groups() {
   local app="$derived/Build/Products/Release/HIDE.app"
-  local groups
-  groups=$(codesign -d --entitlements - --xml "$app" 2>/dev/null \
-    | plutil -extract keychain-access-groups json -o - - 2>/dev/null || true)
-  echo "keychain groups: ${groups:-none}"
-  [ "$groups" = '["635BWCCT3R.uk.hideapp.hide"]' ]
+  local entitlements keychain apps
+  entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
+  keychain=$(plutil -extract keychain-access-groups json -o - - <<< "$entitlements" 2>/dev/null || true)
+  apps=$(plutil -extract com.apple.security.application-groups json -o - - <<< "$entitlements" 2>/dev/null || true)
+  echo "keychain groups: ${keychain:-none}; app groups: ${apps:-none}"
+  [ "$keychain" = '["635BWCCT3R.uk.hideapp.hide"]' ] && [ "$apps" = '["group.uk.hideapp.hide"]' ]
 }
 
 cd "$root"
@@ -106,7 +107,7 @@ case "$target" in
       -destination "generic/platform=macOS" -derivedDataPath "$derived" ${signing[@]+"${signing[@]}"} "$@"
     app_is_universal
     app_views_png_and_jpeg
-    [ ${#signing[@]} -gt 0 ] || app_has_keychain_group ;;
+    [ ${#signing[@]} -gt 0 ] || app_has_its_groups ;;
   ui)
     [ ${#signing[@]} = 0 ] || {
       echo "the UI tests need the app signed: no Apple Development identity or «HIDE para Mac Development» profile here"
