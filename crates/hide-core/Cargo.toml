@@ -9,6 +9,9 @@ publish.workspace = true
 [dependencies]
 miniz_oxide.workspace = true
 crc32fast.workspace = true
+secp256k1.workspace = true
+getrandom.workspace = true
+qrcode.workspace = true
 
 [lints]
 workspace = true

@@ -34,6 +34,8 @@ pub enum HideError {
     VerificationFailed,
     /// An addressed message that the identity on this device cannot open.
     NotForYou,
+    /// The identity of this device could not be read or kept: the Keychain is locked or failed.
+    IdentityUnavailable,
 }
 
 impl HideError {
@@ -52,6 +54,7 @@ impl HideError {
             HideError::CapacityExceeded => "CAPACITY_EXCEEDED",
             HideError::VerificationFailed => "VERIFICATION_FAILED",
             HideError::NotForYou => "NOT_FOR_YOU",
+            HideError::IdentityUnavailable => "IDENTITY_UNAVAILABLE",
         }
     }
 }
