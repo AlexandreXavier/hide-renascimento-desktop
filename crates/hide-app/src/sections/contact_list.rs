@@ -228,6 +228,7 @@ impl ContactList {
         ));
         let code = text_field(&tr("Ligação ou código"), CODE_IDENTIFIER, mtm);
         code.setFont(NSFont::userFixedPitchFontOfSize(NSFont::smallSystemFontSize()).as_deref());
+        for_codes(&code);
         let code_hint = label(
             &tr("Cole a ligação ou o código que a pessoa partilhou consigo."),
             true,
@@ -673,6 +674,7 @@ impl ContactList {
     fn ask_replace(&self) {
         let Some(contact) = self.chosen() else { return };
         let field = sheet_field(&NSString::new(), &tr("Ligação ou código"), self.mtm());
+        for_codes(&field);
         let message = NSString::from_str(&format!(
             "{}\n\n{}",
             tr("Cole a nova ligação ou o novo código desta pessoa."),
@@ -790,6 +792,32 @@ fn code_explanation(problem: HideError, text: &str) -> Retained<NSString> {
         );
     }
     explanation(problem)
+}
+
+/// A field that takes a code: nothing the system suggests or corrects goes into it, as with
+/// `autocorrectionDisabled()` on the iPhone. A code is pasted whole, and a word completed or
+/// predicted into it (macOS 14 accepts a prediction with Tab) would make it another code.
+fn for_codes(field: &NSTextField) {
+    field.setAutomaticTextCompletionEnabled(false);
+    // The input traits of macOS 14 and later (NSTextInputTraitTypeNo is 1); older systems
+    // have none to turn off.
+    const NO: NSInteger = 1;
+    // SAFETY: each setter is sent only where the field answers it, and takes an
+    // NSTextInputTraitType, an NSInteger.
+    unsafe {
+        if field.respondsToSelector(sel!(setInlinePredictionType:)) {
+            let () = msg_send![field, setInlinePredictionType: NO];
+        }
+        if field.respondsToSelector(sel!(setAutocorrectionType:)) {
+            let () = msg_send![field, setAutocorrectionType: NO];
+        }
+        if field.respondsToSelector(sel!(setSpellCheckingType:)) {
+            let () = msg_send![field, setSpellCheckingType: NO];
+        }
+        if field.respondsToSelector(sel!(setTextCompletionType:)) {
+            let () = msg_send![field, setTextCompletionType: NO];
+        }
+    }
 }
 
 fn text_field(

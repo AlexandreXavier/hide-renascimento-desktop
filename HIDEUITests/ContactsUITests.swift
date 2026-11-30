@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// Contactos from the outside (ContactsUITests of HIDE para iPhone e iPad), with a code the HIDE
@@ -38,13 +39,27 @@ final class ContactsUITests: XCTestCase {
         app.tables.firstMatch.cells.containing(NSPredicate(format: "value == %@", name)).firstMatch
     }
 
-    /// «Adicionar contacto», with `code` typed into the code; the field is left with Tab.
+    /// Waits until `element` can be clicked: there, on screen and not covered.
+    private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        let hittable = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: element)
+        return XCTWaiter.wait(for: [hittable], timeout: timeout) == .completed
+    }
+
+    /// «Adicionar contacto», with `code` pasted into the code (⌘V), as a person brings a code
+    /// that was shared with them.
     private func startAdding(_ code: String, in app: XCUIApplication) -> (code: XCUIElement, name: XCUIElement) {
-        app.buttons["Adicionar contacto"].click()
+        let add = app.buttons["Adicionar contacto"]
+        XCTAssertTrue(waitUntilHittable(add), "«Adicionar contacto» cannot be clicked")
+        add.click()
         let field = app.textFields["codigo-do-contacto"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "no field for the code")
+        XCTAssertTrue(waitUntilHittable(field), "no field for the code:\n\(app.debugDescription)")
         field.click()
-        field.typeText(code + "\t")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(code, forType: .string)
+        field.typeKey("v", modifierFlags: .command)
+        let pasted = NSPredicate(format: "value == %@", code)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: pasted, evaluatedWith: field)], timeout: 5), .completed,
+                       "the code pasted is not the code in the field: \(field.value ?? "nil")")
         return (field, app.textFields["nome-do-contacto"])
     }
 
@@ -63,6 +78,7 @@ final class ContactsUITests: XCTestCase {
             app.terminate()
         }
 
+        keepClipboard()
         var app = openContacts(identity: identity, contacts: contacts)
         XCTAssertEqual(app.tables.firstMatch.cells.count, 0, "the test begins with no contacts")
         XCTAssertTrue(app.staticTexts["Guarde o código de uma pessoa para lhe poder destinar mensagens."].exists)
@@ -74,6 +90,7 @@ final class ContactsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["problema-do-codigo"].exists)
         XCTAssertTrue(adding.name.isEnabled, "the name is asked for once the code is accepted")
         XCTAssertFalse(app.buttons["Guardar"].isEnabled, "no contact without a name")
+        XCTAssertTrue(waitUntilHittable(adding.name))
         adding.name.click()
         adding.name.typeText(Self.name)
         app.buttons["Guardar"].click()
