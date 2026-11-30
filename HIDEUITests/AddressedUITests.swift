@@ -17,11 +17,11 @@ final class AddressedUITests: XCTestCase {
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("crates/hide-macos/tests/fixtures/web")
 
-    /// The code of one of the HIDE web's test identities.
-    private static func webCode(_ label: String) throws -> String {
+    /// The code, or with `"secretKey"` the secret key, of one of the HIDE web's test identities.
+    private static func webCode(_ label: String, _ field: String = "code") throws -> String {
         let index = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures.appendingPathComponent("index.json")))
         let identities = try XCTUnwrap((index as? [String: Any])?["testIdentities"] as? [String: Any])
-        return try XCTUnwrap((identities[label] as? [String: Any])?["code"] as? String)
+        return try XCTUnwrap((identities[label] as? [String: Any])?[field] as? String)
     }
 
     override func setUp() {
@@ -187,5 +187,50 @@ final class AddressedUITests: XCTestCase {
         XCTAssertTrue(close.waitForExistence(timeout: 5), "the result has «Fechar»")
         close.click()
         XCTAssertTrue(app.popUpButtons["Para"].waitForExistence(timeout: 5))
+    }
+
+    /// The HIDE web's addressed image, read on a Mac whose identity is the test recipient's (a
+    /// Debug build keeps the test's Keychain item with that key): the text, and who sent it.
+    func testAMessageAddressedToThisMacSaysWhoSentItAndTheSenderCanBeSaved() throws {
+        let identity = "ui-test-\(UUID().uuidString)", contacts = "ui-test-\(UUID().uuidString)"
+        addTeardownBlock { @MainActor in
+            let app = XCUIApplication.hide(identity: identity, contacts: contacts, forget: true)
+            XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
+            app.terminate()
+        }
+        let app = XCUIApplication.hide(environment: [
+            "HIDE_UI_TEST_IDENTITY": identity, "HIDE_UI_TEST_FORGET_IDENTITY": "1",
+            "HIDE_UI_TEST_IDENTITY_KEY": try Self.webCode("destinatario", "secretKey"),
+            "HIDE_UI_TEST_CONTACTS": contacts, "HIDE_UI_TEST_FORGET_CONTACTS": "1",
+        ])
+        XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
+        app.typeKey("2", modifierFlags: .command)
+        app.choose(file: Self.fixtures.appendingPathComponent("destinada.png"))
+        XCTAssertEqual(app.extractedMessage(), "Só para ti — ação, coração 🌿\nsegunda linha")
+        let sender = app.staticTexts["remetente"]
+        XCTAssertEqual(sender.value as? String, "Remetente desconhecido")
+
+        // «Guardar como contacto» comes with the sender's code, already accepted: only the name is asked.
+        click(app.buttons["Guardar como contacto"])
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertEqual(sheet.textFields["codigo-do-contacto"].value as? String, try Self.webCode("remetente"))
+        let name = sheet.textFields["nome-do-contacto"]
+        XCTAssertTrue(name.isEnabled, "the code of the sender is accepted at once")
+        click(name)
+        name.typeText("Remetente de ensaio")
+        sheet.buttons["Guardar"].click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(sender.value as? String, "De Remetente de ensaio", "the sender saved is named at once")
+        XCTAssertFalse(app.buttons["Guardar como contacto"].exists)
+        XCTAssertFalse(app.images["Verificado"].exists, "a contact not verified has no seal")
+
+        // Verified in Contactos, the sender carries the seal in Extrair.
+        app.typeKey("3", modifierFlags: .command)
+        click(contactRow("Remetente de ensaio", in: app))
+        click(app.checkBoxes["Verificado"])
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertTrue(app.images["Verificado"].waitForExistence(timeout: 5), "a contact verified carries the seal")
+        app.terminate()
     }
 }

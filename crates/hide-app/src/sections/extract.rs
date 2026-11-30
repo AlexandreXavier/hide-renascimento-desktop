@@ -2,47 +2,61 @@
 //! dragged onto the section, pasted with ⌘V, dropped on the Dock icon or opened with «Abrir com»,
 //! and the message, or the reason there is none, comes out. Nothing is asked in between.
 //!
+//! An addressed message opens with the identity of this Mac, and says who sent it: «De» and the
+//! contact's name, with the seal when it was verified, or «Remetente desconhecido» with «Guardar
+//! como contacto». The name follows the contacts as they change anywhere in the app. A message
+//! addressed to someone else, or read on a Mac with no identity, says it is not for you and shows
+//! nothing of it.
+//!
 //! The image is read and extracted on a thread of its own, so the window keeps responding; the
 //! result comes back to the main thread, where only the newest image's is shown.
 //!
 //! A drop is read as in Ocultar ([`Dropped`]): the file itself, else the file an app promises (a
 //! photo dragged from WhatsApp or Fotografias), else the image's data.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
-use hide_core::{Hide, HideError};
+use hide_core::{ExtractedMessage, Hide, HideError};
 use hide_macos::ImageIODecoder;
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{
-    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class,
-    msg_send, sel,
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message,
+    define_class, msg_send, sel,
 };
 use objc2_app_kit::{
     NSAccessibility, NSButton, NSColor, NSDragOperation, NSDraggingDestination, NSDraggingInfo,
-    NSFont, NSImageScaling, NSImageView, NSLayoutAttribute, NSMenuItem, NSModalResponseOK,
+    NSFont, NSImage, NSImageScaling, NSImageView, NSLayoutAttribute, NSMenuItem, NSModalResponseOK,
     NSOpenPanel, NSPasteboard, NSPasteboardTypeString, NSProgressIndicator, NSResponder,
     NSScrollView, NSSharingServicePicker, NSStackView, NSText, NSTextField, NSTextView,
     NSUserInterfaceLayoutOrientation, NSView,
 };
-use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSRect, NSRectEdge, NSString};
+use objc2_foundation::{
+    NSArray, NSObject, NSObjectProtocol, NSRect, NSRectEdge, NSString, ns_string,
+};
 use objc2_uniform_type_identifiers::{UTTypeJPEG, UTTypePNG};
 
+use super::add_contact::ask_for_contact;
 use super::background::{Answers, Bound};
 use super::controls::{animate, button, columns, image, image_box, pin, spinner, stack};
+use crate::changes;
+use crate::contacts::contacts;
 use crate::explanation::explanation;
-use crate::text::tr;
+use crate::identity::identity;
+use crate::text::{format, tr};
 use crate::{Arrival, Dropped, ReceivedImage};
 
 /// The accessibility identifier of the message's text, as on the iPhone, for the UI tests.
 const MESSAGE_IDENTIFIER: &str = "mensagem-extraida";
+/// «De …» or «Remetente desconhecido», for the UI tests.
+const SENDER_IDENTIFIER: &str = "remetente";
 
 /// What the section shows beside the image.
 enum Outcome {
     Waiting,
     Extracting,
-    Message(String),
+    Message(ExtractedMessage),
     Failed(HideError),
 }
 
@@ -56,6 +70,12 @@ pub(crate) struct Ivars {
     message: Retained<NSStackView>,
     text: Retained<NSTextView>,
     copy: Retained<NSButton>,
+    /// The code of who addressed the message shown; `None` for an open one.
+    sender_code: RefCell<Option<String>>,
+    sender: Retained<NSStackView>,
+    sender_name: Retained<NSTextField>,
+    sender_seal: Retained<NSImageView>,
+    save_sender: Retained<NSButton>,
 }
 
 define_class!(
@@ -85,6 +105,17 @@ define_class!(
             // SAFETY: a constant of AppKit.
             pasteboard.setString_forType(&text, unsafe { NSPasteboardTypeString });
             self.ivars().copy.setTitle(&tr("Copiado"));
+        }
+
+        #[unsafe(method(saveSender:))]
+        fn save_sender(&self, _sender: Option<&AnyObject>) {
+            let Some(code) = self.ivars().sender_code.borrow().clone() else { return };
+            let weak = Weak::from_retained(&self.retain());
+            ask_for_contact(self, Some(&code), move |_| {
+                if let Some(view) = weak.load() {
+                    view.show_sender();
+                }
+            });
         }
 
         #[unsafe(method(shareMessage:))]
@@ -220,8 +251,27 @@ impl ExtractView {
             NSUserInterfaceLayoutOrientation::Horizontal,
             mtm,
         );
+        let sender_name = NSTextField::labelWithString(&NSString::new(), mtm);
+        sender_name.setFont(Some(
+            &NSFont::boldSystemFontOfSize(NSFont::systemFontSize()),
+        ));
+        sender_name.setAccessibilityIdentifier(Some(&NSString::from_str(SENDER_IDENTIFIER)));
+        let sender_seal = NSImageView::new(mtm);
+        if let Some(seal) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+            ns_string!("checkmark.seal.fill"),
+            Some(&tr("Verificado")),
+        ) {
+            sender_seal.setImage(Some(&seal));
+        }
+        sender_seal.setContentTintColor(Some(&NSColor::controlAccentColor()));
+        let save_sender = button(&tr("Guardar como contacto"), sel!(saveSender:), mtm);
+        let sender = stack(
+            &[&sender_name, &sender_seal, &save_sender],
+            NSUserInterfaceLayoutOrientation::Horizontal,
+            mtm,
+        );
         let message = stack(
-            &[&scroll, &actions],
+            &[&sender, &scroll, &actions],
             NSUserInterfaceLayoutOrientation::Vertical,
             mtm,
         );
@@ -244,11 +294,16 @@ impl ExtractView {
             message,
             text,
             copy,
+            sender_code: RefCell::new(None),
+            sender,
+            sender_name,
+            sender_seal,
+            save_sender,
         });
         // SAFETY: initWithFrame: is NSView's designated initialiser.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
         let ivars = this.ivars();
-        for control in [&ivars.copy, &share] {
+        for control in [&ivars.copy, &share, &ivars.save_sender] {
             // SAFETY: the view answers the buttons' actions, and keeps them alive.
             unsafe { control.setTarget(Some(&this)) };
         }
@@ -286,6 +341,13 @@ impl ExtractView {
         pin(&row, &this);
         this.registerForDraggedTypes(&Dropped::dragged_types());
 
+        // A sender saved, renamed or verified anywhere in the app is named here at once.
+        let weak = Weak::from_retained(&this);
+        changes::watch(move |_| {
+            if let Some(view) = weak.load() {
+                view.show_sender();
+            }
+        });
         this.show(Outcome::Waiting);
         this
     }
@@ -324,8 +386,9 @@ impl ExtractView {
             let file = Arc::new(file);
             let shown = Arc::clone(&file);
             this.on_main(generation, move |view| view.show_image(&shown));
-            let outcome = match hide.extract(&file) {
-                Ok(message) => Outcome::Message(message.text),
+            // An addressed message opens with the identity of this Mac, when there is one.
+            let outcome = match hide.extract_as(&file, identity()) {
+                Ok(message) => Outcome::Message(message),
                 Err(error) => Outcome::Failed(error),
             };
             this.on_main(generation, move |view| view.show(outcome));
@@ -357,15 +420,38 @@ impl ExtractView {
             .setStringValue(status.as_deref().unwrap_or(&NSString::new()));
         ivars.status.setHidden(status.is_none());
         animate(&ivars.spinner, matches!(outcome, Outcome::Extracting));
-        if let Outcome::Message(text) = &outcome {
+        if let Outcome::Message(message) = &outcome {
             // Verbatim: the text exactly as it was written.
-            ivars.text.setString(&NSString::from_str(text));
+            ivars.text.setString(&NSString::from_str(&message.text));
             ivars.copy.setTitle(&tr("Copiar"));
+            *ivars.sender_code.borrow_mut() = message.sender_code.clone();
         } else {
             ivars.text.setString(&NSString::new());
+            *ivars.sender_code.borrow_mut() = None;
         }
+        self.show_sender();
         ivars
             .message
             .setHidden(!matches!(outcome, Outcome::Message(_)));
+    }
+
+    /// Who addressed the message shown, looked up each time, so that saving or renaming the
+    /// sender names them at once: «De» and the name, with the seal of a contact verified, or
+    /// «Remetente desconhecido» and «Guardar como contacto».
+    fn show_sender(&self) {
+        let ivars = self.ivars();
+        let code = ivars.sender_code.borrow().clone();
+        ivars.sender.setHidden(code.is_none());
+        let Some(code) = code else { return };
+        let contact = contacts().contact_with_code(&code).ok().flatten();
+        let name = match &contact {
+            Some(contact) => format(&tr("De %@"), &[NSString::from_str(contact.name())]),
+            None => tr("Remetente desconhecido"),
+        };
+        ivars.sender_name.setStringValue(&name);
+        ivars
+            .sender_seal
+            .setHidden(!contact.as_ref().is_some_and(|c| c.is_verified()));
+        ivars.save_sender.setHidden(contact.is_some());
     }
 }
