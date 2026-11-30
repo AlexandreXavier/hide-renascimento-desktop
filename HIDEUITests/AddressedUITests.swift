@@ -82,7 +82,9 @@ final class AddressedUITests: XCTestCase {
         XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
         app.typeKey("1", modifierFlags: .command)
         // 640 × 480 px: 578 bytes for an open message, 320 for an addressed one, as the web counts.
-        app.choose(file: Self.fixtures.appendingPathComponent("sem-mensagem.png"))
+        // Pasted as the cover: the open panel is the slow part of a UI test.
+        try putOnClipboard([(.png, Data(contentsOf: Self.fixtures.appendingPathComponent("sem-mensagem.png")))])
+        app.typeKey("v", modifierFlags: .command)
         XCTAssertTrue(text(in: app, "Escreva a mensagem a ocultar. Cabem 578 bytes nesta imagem.").waitForExistence(timeout: 30),
                       "the cover never showed its space")
         XCTAssertEqual(recipient(in: app), "Qualquer pessoa")
@@ -205,7 +207,8 @@ final class AddressedUITests: XCTestCase {
         ])
         XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
         app.typeKey("2", modifierFlags: .command)
-        app.choose(file: Self.fixtures.appendingPathComponent("destinada.png"))
+        try putOnClipboard([(.png, Data(contentsOf: Self.fixtures.appendingPathComponent("destinada.png")))])
+        app.typeKey("v", modifierFlags: .command)
         XCTAssertEqual(app.extractedMessage(), "Só para ti — ação, coração 🌿\nsegunda linha")
         let sender = app.staticTexts["remetente"]
         XCTAssertEqual(sender.value as? String, "Remetente desconhecido")
@@ -227,7 +230,12 @@ final class AddressedUITests: XCTestCase {
 
         // Verified in Contactos, the sender carries the seal in Extrair.
         app.typeKey("3", modifierFlags: .command)
-        click(contactRow("Remetente de ensaio", in: app))
+        let row = contactRow("Remetente de ensaio", in: app)
+        click(row)
+        // The contact chosen shows its code; a click that came too early is made again.
+        let code = app.staticTexts[try Self.webCode("remetente")]
+        if !code.waitForExistence(timeout: 5) { click(row) }
+        XCTAssertTrue(code.waitForExistence(timeout: 5), "the contact was not chosen")
         click(app.checkBoxes["Verificado"])
         app.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(app.images["Verificado"].waitForExistence(timeout: 5), "a contact verified carries the seal")
