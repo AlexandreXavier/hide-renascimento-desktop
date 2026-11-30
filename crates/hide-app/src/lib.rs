@@ -9,12 +9,14 @@
 //! - `files`: the folders the app writes in its temporary folder, and the name of the result.
 //! - `sharing`: Partilhar, the result of Ocultar handed to a sharing service as its file.
 //! - `identity`: the identity of this Mac, in the Keychain.
+//! - `contacts`: the contacts of this Mac, in `contactos.json`.
 //! - `explanation`: the text of each error of the engine.
 //! - `text`: `tr("…")`, the texts from HIDE/Localizable.xcstrings.
 //!
 //! AppKit runs only on the main thread; `MainThreadMarker` makes the compiler hold to that.
 
 mod app;
+mod contacts;
 mod explanation;
 mod files;
 mod identity;

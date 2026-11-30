@@ -199,10 +199,11 @@ final class ReceiveUITests: XCTestCase {
     }
 
     /// What «Abrir com → HIDE» and dropping on the Dock icon do: open the file with HIDE. HIDE
-    /// opens in Portuguese if it was closed.
+    /// opens in Portuguese if it was closed, with the UI tests' contacts, not the person's.
     private static func openWithHIDE(_ file: URL) async throws {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.arguments = ["-AppleLanguages", "(pt-PT)", "-AppleLocale", "pt_PT"]
+        configuration.environment = ["HIDE_UI_TEST_CONTACTS": XCUIApplication.noContacts]
         configuration.activates = true
         _ = try await NSWorkspace.shared.open(
             [file], withApplicationAt: builtApp, configuration: configuration)

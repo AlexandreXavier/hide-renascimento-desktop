@@ -1,7 +1,7 @@
-//! Contactos: «O meu código», as MyCodeView.swift has it on the iPhone. Before there is an identity
-//! it says what one is, with the one button that creates it; afterwards it shows the code as a QR
-//! and as the link `https://app.hideapp.uk/#contacto=<código>`, to copy or share. The contacts
-//! themselves come with their own ticket, in the other column.
+//! Contactos: «O meu código», as MyCodeView.swift has it on the iPhone, and the contacts in the
+//! other column ([`ContactList`]). Before there is an identity «O meu código» says what one is,
+//! with the one button that creates it; afterwards it shows the code as a QR and as the link
+//! `https://app.hideapp.uk/#contacto=<código>`, to copy or share.
 
 use hide_core::{HideError, Identity, qr_png};
 use objc2::rc::Retained;
@@ -18,6 +18,7 @@ use objc2_foundation::{
     NSArray, NSObject, NSObjectProtocol, NSRect, NSRectEdge, NSSize, NSString, NSURL,
 };
 
+use super::contact_list::ContactList;
 use super::controls::{button, columns, image, label, pin, stack};
 use crate::explanation::explanation;
 use crate::identity::identity;
@@ -38,6 +39,7 @@ pub(crate) struct Ivars {
     qr: Retained<NSImageView>,
     link: Retained<NSTextField>,
     copy: Retained<NSButton>,
+    contacts: Retained<ContactList>,
 }
 
 define_class!(
@@ -150,6 +152,7 @@ impl ContactsView {
             qr,
             link,
             copy,
+            contacts: ContactList::new(mtm),
         });
         // SAFETY: initWithFrame: is NSView's designated initialiser.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
@@ -169,11 +172,18 @@ impl ContactsView {
             mtm,
         );
         mine.setAlignment(NSLayoutAttribute::Leading);
-        let contacts = stack(&[], NSUserInterfaceLayoutOrientation::Vertical, mtm);
+        let contacts = &ivars.contacts;
+        contacts.send_create_identity_to(&this);
         let row = stack(&[], NSUserInterfaceLayoutOrientation::Horizontal, mtm);
-        columns(&row, &[&mine, &contacts]);
+        columns(&row, &[&mine, contacts]);
         this.addSubview(&row);
         pin(&row, &this);
+        // The contacts take the height of the section, and the list in them what is left.
+        let fill = contacts
+            .bottomAnchor()
+            .constraintEqualToAnchor_constant(&this.bottomAnchor(), -20.0);
+        fill.setPriority(750.0);
+        fill.setActive(true);
 
         this.show(identity().code());
         this
@@ -203,6 +213,7 @@ impl ContactsView {
         };
         ivars.create.setHidden(code.is_some());
         ivars.my_code.setHidden(code.is_none());
+        ivars.contacts.identity_changed();
         let Some(code) = code else {
             return;
         };

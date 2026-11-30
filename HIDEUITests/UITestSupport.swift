@@ -2,13 +2,19 @@ import AppKit
 import XCTest
 
 extension XCUIApplication {
+    /// The contacts file of the UI tests that do not keep contacts: never written, so they never
+    /// read the person's `contactos.json`.
+    nonisolated static let noContacts = "ui-test-sem-contactos"
+
     /// HIDE launched in a language of the app: "pt-PT", "en" or "es", with `environment` added
-    /// to its environment.
+    /// to its environment. Its contacts are those of `noContacts` unless `environment` names
+    /// others.
     @MainActor
     static func hide(in language: String = "pt-PT", environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         let locale = ["pt-PT": "pt_PT", "en": "en_GB", "es": "es_ES"][language] ?? language
         app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.launchEnvironment["HIDE_UI_TEST_CONTACTS"] = noContacts
         app.launchEnvironment.merge(environment) { _, new in new }
         app.launch()
         return app
@@ -16,11 +22,16 @@ extension XCUIApplication {
 
     /// HIDE launched with a Keychain item of the test's own for the identity, `ui-test-…`, so the
     /// person's identity is never created nor removed (a Debug build only); with `forget`, the app
-    /// removes that item as it starts.
+    /// removes that item as it starts. With `contacts`, the same for the contacts: a file of the
+    /// test's own, `<contacts>.json` beside `contactos.json`.
     @MainActor
-    static func hide(identity account: String, forget: Bool = false) -> XCUIApplication {
+    static func hide(identity account: String, contacts: String? = nil, forget: Bool = false) -> XCUIApplication {
         var environment = ["HIDE_UI_TEST_IDENTITY": account]
         if forget { environment["HIDE_UI_TEST_FORGET_IDENTITY"] = "1" }
+        if let contacts {
+            environment["HIDE_UI_TEST_CONTACTS"] = contacts
+            if forget { environment["HIDE_UI_TEST_FORGET_CONTACTS"] = "1" }
+        }
         return hide(environment: environment)
     }
 

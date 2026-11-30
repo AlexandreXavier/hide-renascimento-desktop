@@ -2,6 +2,7 @@
 //! the three alive, so a section keeps its state when another one is shown.
 
 mod background;
+mod contact_list;
 mod contacts;
 mod controls;
 mod dragged_out;
