@@ -40,5 +40,16 @@ pub(crate) fn explanation(error: HideError) -> Retained<NSString> {
         HideError::IdentityUnavailable => tr(
             "Não foi possível ler nem guardar a identidade deste dispositivo. Desbloqueie o dispositivo e tente novamente.",
         ),
+        HideError::InvalidCode => {
+            tr("Este código não é válido. Peça à pessoa que o partilhe de novo.")
+        }
+        HideError::DuplicateContact => tr("Este código já está guardado como contacto."),
+        HideError::OwnCode => tr("Este é o seu próprio código."),
+        HideError::NameRequired => tr("Dê um nome a este contacto para o reconhecer mais tarde."),
+        HideError::UnknownContact => tr("Este contacto já não existe."),
+        HideError::SameCode => tr("Este já é o código deste contacto."),
+        HideError::StorageUnavailable => {
+            tr("Não foi possível ler nem guardar os contactos neste dispositivo.")
+        }
     }
 }

@@ -36,6 +36,20 @@ pub enum HideError {
     NotForYou,
     /// The identity of this device could not be read or kept: the Keychain is locked or failed.
     IdentityUnavailable,
+    /// The text holds no valid code.
+    InvalidCode,
+    /// The code is already saved as a contact.
+    DuplicateContact,
+    /// The code is this device's own.
+    OwnCode,
+    /// A contact needs a name.
+    NameRequired,
+    /// The contact no longer exists.
+    UnknownContact,
+    /// The code offered as a replacement is the one the contact already has.
+    SameCode,
+    /// The contacts could not be read or saved.
+    StorageUnavailable,
 }
 
 impl HideError {
@@ -55,6 +69,13 @@ impl HideError {
             HideError::VerificationFailed => "VERIFICATION_FAILED",
             HideError::NotForYou => "NOT_FOR_YOU",
             HideError::IdentityUnavailable => "IDENTITY_UNAVAILABLE",
+            HideError::InvalidCode => "INVALID_CODE",
+            HideError::DuplicateContact => "DUPLICATE_CONTACT",
+            HideError::OwnCode => "OWN_CODE",
+            HideError::NameRequired => "NAME_REQUIRED",
+            HideError::UnknownContact => "UNKNOWN_CONTACT",
+            HideError::SameCode => "SAME_CODE",
+            HideError::StorageUnavailable => "STORAGE_UNAVAILABLE",
         }
     }
 }

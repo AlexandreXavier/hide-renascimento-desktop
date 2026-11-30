@@ -7,11 +7,14 @@
 //! - [`CoverImage`]: an image opened to carry a message, with what fits in it.
 //! - [`HiddenImage`]: the PNG Ocultar hands over, checked first.
 //! - [`Identity`]: the identity of this device and its code, kept by an [`IdentityStorage`].
+//! - [`Contacts`]: the other people's codes saved under a name, kept by a [`ContactsStorage`], and
+//!   the verification number of each.
 //! - [`qr_png`]: the QR of a code's link, for «O meu código».
 //! - [`HideError`]: why there is no result, with the HIDE web's codes.
 #![forbid(unsafe_code)]
 
 mod code;
+mod contacts;
 mod cover;
 mod dct;
 mod error;
@@ -22,6 +25,7 @@ mod keys;
 mod png;
 mod qr;
 
+pub use contacts::{Contact, Contacts, ContactsStorage, MemoryContactsStorage};
 pub use cover::CoverImage;
 pub use error::HideError;
 pub use hide::{ExtractedMessage, HiddenImage, Hide, Kind};

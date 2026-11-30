@@ -1,7 +1,7 @@
 //! The keys an identity is made of: a secp256k1 secret key and its 32-byte public key (the x of the
 //! point), as Nostr uses them. Everything that touches the curve is here, as in Keys.swift.
 
-use secp256k1::{Keypair, SecretKey};
+use secp256k1::{Keypair, SecretKey, XOnlyPublicKey};
 
 /// The bytes of a secret key, and of a public key.
 pub(crate) const KEY_BYTES: usize = 32;
@@ -24,4 +24,9 @@ pub(crate) fn public_key(secret_key: &[u8]) -> Option<[u8; KEY_BYTES]> {
     let secret = SecretKey::from_secret_bytes(bytes).ok()?;
     let (point, _parity) = Keypair::from_secret_key(&secret).x_only_public_key();
     Some(point.to_byte_array())
+}
+
+/// Whether the 32 bytes are a public key: the x of a point of the curve.
+pub(crate) fn is_public_key(bytes: &[u8; KEY_BYTES]) -> bool {
+    XOnlyPublicKey::from_byte_array(*bytes).is_ok()
 }
