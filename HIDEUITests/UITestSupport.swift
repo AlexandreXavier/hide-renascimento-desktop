@@ -5,16 +5,20 @@ extension XCUIApplication {
     /// The contacts file of the UI tests that do not keep contacts: never written, so they never
     /// read the person's `contactos.json`.
     nonisolated static let noContacts = "ui-test-sem-contactos"
+    /// The Keychain item of the UI tests that do not keep an identity: never created, so they
+    /// never read the person's identity, and an addressed message is not for them.
+    nonisolated static let noIdentity = "ui-test-sem-identidade"
 
     /// HIDE launched in a language of the app: "pt-PT", "en" or "es", with `environment` added
-    /// to its environment. Its contacts are those of `noContacts` unless `environment` names
-    /// others.
+    /// to its environment. Its contacts are those of `noContacts` and its identity that of
+    /// `noIdentity` unless `environment` names others.
     @MainActor
     static func hide(in language: String = "pt-PT", environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         let locale = ["pt-PT": "pt_PT", "en": "en_GB", "es": "es_ES"][language] ?? language
         app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
         app.launchEnvironment["HIDE_UI_TEST_CONTACTS"] = noContacts
+        app.launchEnvironment["HIDE_UI_TEST_IDENTITY"] = noIdentity
         app.launchEnvironment.merge(environment) { _, new in new }
         app.launch()
         return app
