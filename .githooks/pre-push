@@ -1,0 +1,14 @@
+#!/bin/bash
+# Before a push: formatting, clippy -D warnings and the engine's tests pass, and the universal app
+# compiles. Every push runs them, Markdown-only ones too.
+# Turned on once per clone with: git config core.hooksPath .githooks   (skip once with git push --no-verify)
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+
+while read -r _ local_sha _ _; do
+  [ "$local_sha" = "$zero" ] && continue   # a branch being deleted
+  "$root/scripts/test.sh" core
+  "$root/scripts/test.sh" build
+  break   # the tests cover the working tree, so once per push is enough
+done

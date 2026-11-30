@@ -1,0 +1,220 @@
+{
+  "source": {
+    "repository": "hide-renascimento-web",
+    "commit": "46dcaa2310128e60cbeb8c95233c714a45727af7",
+    "generator": "scripts/web-fixtures.mjs"
+  },
+  "testIdentities": {
+    "warning": "Chaves de ensaio, escritas neste ficheiro à vista de todos. Servem só para os testes: nunca as use numa identidade verdadeira.",
+    "remetente": {
+      "secretKey": "5d8fcd452848bbac60e7ffae72acd78312920355fdb0020d56a7f2779a7c887f",
+      "publicKey": "81f7d240e58f53cc1c8d384221fb30699d16d361ea846efe58e7fc9528dbd323",
+      "code": "npub1s8mays893afuc8yd8ppzr7esdxw3d5mpa2zxaljcul7f22xm6v3srn8ygq"
+    },
+    "destinatario": {
+      "secretKey": "da4f3244a842f3002e3ff0b263304f56da8baf7f798d345c58b8e0e4d626e2d2",
+      "publicKey": "600d3e01e2293977739df500d48e6709647660065640f374a2dff2b5fe4f65ad",
+      "code": "npub1vqxnuq0z9yuhwuua75qdfrn8p9j8vcqx2eq0xa9zmlettlj0vkks7vvhym"
+    },
+    "terceira": {
+      "secretKey": "a2872255a11d0e21049a8f3e581e50bd898c20dc9d825e4288b2f02beb4c8c1b",
+      "publicKey": "c07d36604a6c80ef903d45e5afce0d94ee98bcbf3434c9904551d0c99778732d",
+      "code": "npub1cp7nvcz2djqwlypaghj6lnsdjnhf309lxs6vnyz928gvn9mcwvkstl9gms"
+    }
+  },
+  "verifications": [
+    {
+      "between": [
+        "remetente",
+        "destinatario"
+      ],
+      "number": "77725 74472 98679 57168 71403 28482"
+    },
+    {
+      "between": [
+        "remetente",
+        "terceira"
+      ],
+      "number": "83003 24671 66294 67511 86841 07566"
+    },
+    {
+      "between": [
+        "destinatario",
+        "terceira"
+      ],
+      "number": "16954 42358 17550 37092 68767 66032"
+    }
+  ],
+  "images": {
+    "aberta.png": {
+      "width": 640,
+      "height": 480,
+      "openCapacity": 578,
+      "destinedCapacity": 320
+    },
+    "aberta-capacidade-cheia.png": {
+      "width": 320,
+      "height": 240,
+      "openCapacity": 128,
+      "destinedCapacity": 0
+    },
+    "aberta-reduzida.png": {
+      "width": 1280,
+      "height": 480,
+      "openCapacity": 1178,
+      "destinedCapacity": 896
+    },
+    "aberta-lados-nao-multiplos-de-8.png": {
+      "width": 333,
+      "height": 251,
+      "openCapacity": 136,
+      "destinedCapacity": 0
+    },
+    "aberta-recomprimida.jpg": {
+      "width": 640,
+      "height": 480,
+      "openCapacity": 578,
+      "destinedCapacity": 320
+    },
+    "aberta-orientacao-exif.jpg": {
+      "width": 640,
+      "height": 480,
+      "openCapacity": 578,
+      "destinedCapacity": 320
+    },
+    "aberta-alterada.png": {
+      "width": 640,
+      "height": 480,
+      "openCapacity": 578,
+      "destinedCapacity": 320
+    },
+    "destinada.png": {
+      "width": 640,
+      "height": 480,
+      "openCapacity": 578,
+      "destinedCapacity": 320
+    },
+    "aberta-dct-v1.png": {
+      "width": 256,
+      "height": 192,
+      "openCapacity": 74,
+      "destinedCapacity": 0
+    },
+    "palavra-passe-dct-v1.png": {
+      "width": 256,
+      "height": 192,
+      "openCapacity": 74,
+      "destinedCapacity": 0
+    },
+    "sem-mensagem.png": {
+      "width": 640,
+      "height": 480,
+      "openCapacity": 578,
+      "destinedCapacity": 320
+    }
+  },
+  "cases": [
+    {
+      "name": "aberta",
+      "image": "aberta.png",
+      "reader": null,
+      "kind": "aberta",
+      "text": "Mensagem aberta — ação, coração 🌿\nsegunda linha",
+      "textBytes": 56
+    },
+    {
+      "name": "aberta-capacidade-cheia",
+      "image": "aberta-capacidade-cheia.png",
+      "reader": null,
+      "kind": "aberta",
+      "text": "Capacidade cheia — ação 🌿 01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234",
+      "textBytes": 128
+    },
+    {
+      "name": "aberta-reduzida",
+      "image": "aberta-reduzida.png",
+      "reader": null,
+      "kind": "aberta",
+      "text": "Cobertura reduzida para 1280 px",
+      "textBytes": 31,
+      "cover": {
+        "width": 2000,
+        "height": 750
+      }
+    },
+    {
+      "name": "aberta-lados-nao-multiplos-de-8",
+      "image": "aberta-lados-nao-multiplos-de-8.png",
+      "reader": null,
+      "kind": "aberta",
+      "text": "Lados que não são múltiplos de 8",
+      "textBytes": 35
+    },
+    {
+      "name": "aberta-recomprimida",
+      "image": "aberta-recomprimida.jpg",
+      "reader": null,
+      "kind": "aberta",
+      "text": "Sobrevive ao JPEG — ação 🌿",
+      "textBytes": 33,
+      "jpegQuality": 75
+    },
+    {
+      "name": "aberta-orientacao-exif",
+      "image": "aberta-orientacao-exif.jpg",
+      "reader": null,
+      "kind": "aberta",
+      "text": "Lida como é vista — ação 🌿",
+      "textBytes": 34,
+      "jpegQuality": 75,
+      "exifOrientation": 6
+    },
+    {
+      "name": "aberta-alterada",
+      "image": "aberta-alterada.png",
+      "reader": null,
+      "error": "CORRUPT_PAYLOAD"
+    },
+    {
+      "name": "destinada-lida-pelo-destinatario",
+      "image": "destinada.png",
+      "reader": "destinatario",
+      "kind": "destinada",
+      "text": "Só para ti — ação, coração 🌿\nsegunda linha",
+      "textBytes": 52,
+      "sender": "remetente"
+    },
+    {
+      "name": "destinada-lida-por-terceira",
+      "image": "destinada.png",
+      "reader": "terceira",
+      "error": "NOT_FOR_YOU"
+    },
+    {
+      "name": "destinada-lida-sem-identidade",
+      "image": "destinada.png",
+      "reader": null,
+      "error": "NOT_FOR_YOU"
+    },
+    {
+      "name": "aberta-dct-v1",
+      "image": "aberta-dct-v1.png",
+      "reader": null,
+      "kind": "aberta",
+      "text": "Mensagem aberta antiga — ação 🌿",
+      "textBytes": 38
+    },
+    {
+      "name": "palavra-passe-dct-v1",
+      "image": "palavra-passe-dct-v1.png",
+      "reader": null,
+      "error": "PASSWORD_REQUIRED"
+    },
+    {
+      "name": "sem-mensagem",
+      "image": "sem-mensagem.png",
+      "reader": null,
+      "error": "NO_PAYLOAD"
+    }
+  ]
+}

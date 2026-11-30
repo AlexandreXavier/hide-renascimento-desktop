@@ -1,2 +1,12 @@
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# Cargo and Xcode: build output and per-person state.
+/target/
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# macOS folder metadata.
+.DS_Store

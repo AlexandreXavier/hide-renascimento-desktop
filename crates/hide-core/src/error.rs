@@ -1,0 +1,65 @@
+//! Why an operation gave no result.
+
+use std::fmt;
+
+/// Why an operation gave no result. The engine never words a failure: the interface turns each
+/// case into text in the person's language.
+///
+/// [`HideError::code`] is the HIDE web's code, so the three HIDE name the same failure the same way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HideError {
+    /// The file is neither a PNG nor a JPEG.
+    UnsupportedImage,
+    /// The file says it is an image but cannot be opened.
+    InvalidImage,
+    /// The file is over 20 MB or the image over 16 million pixels; as a cover image, over 64 MB
+    /// or 128 million pixels.
+    ImageTooLarge,
+    /// No message was found. This does not prove the image carries nothing.
+    NoPayload,
+    /// A message is there but its integrity check failed: the image was changed.
+    CorruptPayload,
+    /// A message in the old format with no integrity check, which only the HIDE web's historical
+    /// interface reads.
+    UnverifiedPayload,
+    /// A message protected by a password, which only the HIDE web's historical interface opens.
+    PasswordRequired,
+    /// What was hidden is not text.
+    BinaryPayload,
+    /// There is no message to hide.
+    EmptyMessage,
+    /// The message has more bytes of UTF-8 than the cover image carries.
+    CapacityExceeded,
+    /// The image written did not give the message back when reopened, so it was not handed over.
+    VerificationFailed,
+    /// An addressed message that the identity on this device cannot open.
+    NotForYou,
+}
+
+impl HideError {
+    /// The HIDE web's code for this failure.
+    pub fn code(self) -> &'static str {
+        match self {
+            HideError::UnsupportedImage => "UNSUPPORTED_IMAGE",
+            HideError::InvalidImage => "INVALID_IMAGE",
+            HideError::ImageTooLarge => "IMAGE_TOO_LARGE",
+            HideError::NoPayload => "NO_PAYLOAD",
+            HideError::CorruptPayload => "CORRUPT_PAYLOAD",
+            HideError::UnverifiedPayload => "UNVERIFIED_PAYLOAD",
+            HideError::PasswordRequired => "PASSWORD_REQUIRED",
+            HideError::BinaryPayload => "BINARY_PAYLOAD",
+            HideError::EmptyMessage => "EMPTY_MESSAGE",
+            HideError::CapacityExceeded => "CAPACITY_EXCEEDED",
+            HideError::VerificationFailed => "VERIFICATION_FAILED",
+            HideError::NotForYou => "NOT_FOR_YOU",
+        }
+    }
+}
+
+impl fmt::Display for HideError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.code())
+    }
+}
+
+impl std::error::Error for HideError {}

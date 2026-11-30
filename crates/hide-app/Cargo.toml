@@ -1,0 +1,33 @@
+[package]
+name = "hide-app"
+description = "The interface of HIDE para Mac, in AppKit through the objc2 crates (ADR-0003)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The staticlib is what the Xcode wrapper links (scripts/build-rust.sh). It is the only Rust
+# staticlib in the app, so hide-core and hide-macos reach the binary through it.
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+hide-core.workspace = true
+hide-macos.workspace = true
+objc2.workspace = true
+block2.workspace = true
+objc2-foundation.workspace = true
+objc2-app-kit.workspace = true
+objc2-uniform-type-identifiers.workspace = true
+dispatch2.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+# AppKit calls its delegates on the main thread, where libtest does not run its tests.
+[[test]]
+name = "sharing"
+harness = false
