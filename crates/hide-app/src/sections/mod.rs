@@ -1,6 +1,7 @@
 //! The content of each section. Each module gives the root view of its section; the window keeps
 //! the three alive, so a section keeps its state when another one is shown.
 
+mod add_contact;
 mod background;
 mod contact_list;
 mod contacts;

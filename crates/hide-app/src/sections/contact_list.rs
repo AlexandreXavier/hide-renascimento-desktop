@@ -2,15 +2,15 @@
 //! ContactDetailView.swift have it on the iPhone: the list by name, «Adicionar contacto», and the
 //! contact chosen in the list.
 //!
-//! «Adicionar contacto» takes a link, a code alone or any text that holds one, pasted or typed. The
-//! code is checked as soon as it is whole, and the name is asked for only once the code can be
-//! saved: an invalid code, one already saved (with its name) or this Mac's own is explained first.
-//! While a code is being typed, «not valid» waits until the field is left.
+//! «Adicionar contacto» is the [`AddContactForm`], shown in the column in place of the contact.
 //!
 //! A contact shows its name and its code, «Mudar o nome» and «Substituir código» (each in a
 //! sheet), the verification number with «Verificado», and «Apagar contacto», after a confirmation.
 //! Without an identity there is no number: the column offers to create one, and the window's
 //! «Criar identidade» does it.
+//!
+//! Every change is announced ([`changes`]), and the column follows the changes made elsewhere: a
+//! contact saved from Ocultar or Extrair appears in the list.
 
 use std::cell::{Cell, RefCell};
 
@@ -24,23 +24,21 @@ use objc2_app_kit::{
     NSControlStateValueOn, NSControlTextEditingDelegate, NSFont, NSImage, NSImageView,
     NSLayoutAttribute, NSLayoutConstraintOrientation, NSModalResponse, NSResponder, NSScrollView,
     NSStackView, NSStackViewDistribution, NSTableColumn, NSTableView, NSTableViewDataSource,
-    NSTableViewDelegate, NSTableViewStyle, NSTextField, NSTextFieldDelegate,
-    NSUserInterfaceLayoutOrientation, NSView,
+    NSTableViewDelegate, NSTableViewStyle, NSTextField, NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_foundation::{
     NSIndexSet, NSInteger, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
     NSString, ns_string,
 };
 
-use super::controls::{button, label, stack};
+use super::add_contact::{AddContactForm, code_explanation, for_codes};
+use super::controls::{button, column, failure_label, header, label, stack};
+use crate::changes::{self, Change};
 use crate::contacts::contacts;
 use crate::explanation::explanation;
 use crate::text::{format, tr};
 
-/// The accessibility identifiers of the iPhone, for the UI tests.
-const CODE_IDENTIFIER: &str = "codigo-do-contacto";
-const NAME_IDENTIFIER: &str = "nome-do-contacto";
-const PROBLEM_IDENTIFIER: &str = "problema-do-codigo";
+/// The accessibility identifier of the iPhone, for the UI tests.
 const NUMBER_IDENTIFIER: &str = "numero-da-verificacao";
 /// «Criar identidade» in the verification, apart from the one of «O meu código».
 const CREATE_IDENTIFIER: &str = "criar-identidade-para-verificar";
@@ -56,15 +54,7 @@ pub(crate) struct Ivars {
     /// Under the list: what to do with no contacts, or why they cannot be read.
     list_note: Retained<NSTextField>,
 
-    adding: Retained<NSStackView>,
-    code: Retained<NSTextField>,
-    /// The length of the code before its last change: a jump of more than one is a paste.
-    code_length: Cell<usize>,
-    code_hint: Retained<NSTextField>,
-    code_problem: Retained<NSTextField>,
-    name: Retained<NSTextField>,
-    add_failure: Retained<NSTextField>,
-    save: Retained<NSButton>,
+    adding: Retained<AddContactForm>,
 
     detail: Retained<NSStackView>,
     detail_name: Retained<NSTextField>,
@@ -91,16 +81,6 @@ define_class!(
             self.start_adding();
         }
 
-        #[unsafe(method(cancelAdding:))]
-        fn cancel_adding(&self, _sender: Option<&AnyObject>) {
-            self.stop_adding();
-        }
-
-        #[unsafe(method(saveContact:))]
-        fn save_contact(&self, _sender: Option<&AnyObject>) {
-            self.save_new();
-        }
-
         #[unsafe(method(renameContact:))]
         fn rename_contact(&self, _sender: Option<&AnyObject>) {
             self.ask_rename();
@@ -120,34 +100,14 @@ define_class!(
         fn toggle_verified(&self, _sender: Option<&AnyObject>) {
             let Some(contact) = self.chosen() else { return };
             let verified = self.ivars().verified.state() == NSControlStateValueOn;
-            self.changed(contacts().set_verified(&contact, verified), "");
+            self.changed(contacts().set_verified(&contact, verified), Change::Contacts, "");
         }
     }
 
     unsafe impl NSObjectProtocol for ContactList {}
 
-    unsafe impl NSControlTextEditingDelegate for ContactList {
-        #[unsafe(method(controlTextDidChange:))]
-        fn control_text_did_change(&self, notification: &NSNotification) {
-            if self.is_code_field(notification) {
-                let length = self.ivars().code.stringValue().length();
-                let pasted = length > self.ivars().code_length.get() + 1;
-                self.ivars().code_length.set(length);
-                self.check_code(pasted);
-            } else {
-                self.update_save();
-            }
-        }
-
-        #[unsafe(method(controlTextDidEndEditing:))]
-        fn control_text_did_end_editing(&self, notification: &NSNotification) {
-            if self.is_code_field(notification) {
-                self.check_code(true);
-            }
-        }
-    }
-
-    unsafe impl NSTextFieldDelegate for ContactList {}
+    // NSTableViewDelegate takes it; the column edits no text of its own.
+    unsafe impl NSControlTextEditingDelegate for ContactList {}
 
     unsafe impl NSTableViewDataSource for ContactList {
         #[unsafe(method(numberOfRowsInTableView:))]
@@ -221,46 +181,6 @@ impl ContactList {
         let list_note = label(&NSString::new(), true, mtm);
         let add = button(&tr("Adicionar contacto"), sel!(addContact:), mtm);
 
-        // «Adicionar contacto».
-        let adding_title = NSTextField::labelWithString(&tr("Adicionar contacto"), mtm);
-        adding_title.setFont(Some(
-            &NSFont::boldSystemFontOfSize(NSFont::systemFontSize()),
-        ));
-        let code = text_field(&tr("Ligação ou código"), CODE_IDENTIFIER, mtm);
-        code.setFont(NSFont::userFixedPitchFontOfSize(NSFont::smallSystemFontSize()).as_deref());
-        for_codes(&code);
-        let code_hint = label(
-            &tr("Cole a ligação ou o código que a pessoa partilhou consigo."),
-            true,
-            mtm,
-        );
-        let code_problem = failure_label(mtm);
-        code_problem.setAccessibilityIdentifier(Some(&NSString::from_str(PROBLEM_IDENTIFIER)));
-        let name = text_field(&tr("Nome"), NAME_IDENTIFIER, mtm);
-        let add_failure = failure_label(mtm);
-        let cancel = button(&tr("Cancelar"), sel!(cancelAdding:), mtm);
-        cancel.setKeyEquivalent(ns_string!("\u{1b}"));
-        let save = button(&tr("Guardar"), sel!(saveContact:), mtm);
-        let adding_buttons = stack(
-            &[&cancel, &save],
-            NSUserInterfaceLayoutOrientation::Horizontal,
-            mtm,
-        );
-        let adding = column(
-            &[
-                &adding_title,
-                &header(&tr("Código"), mtm),
-                &code,
-                &code_hint,
-                &code_problem,
-                &header(&tr("Nome"), mtm),
-                &name,
-                &add_failure,
-                &adding_buttons,
-            ],
-            mtm,
-        );
-
         // The contact chosen.
         let detail_name = NSTextField::labelWithString(&NSString::new(), mtm);
         detail_name.setFont(Some(
@@ -326,27 +246,13 @@ impl ContactList {
             mtm,
         );
 
-        for field in [&code, &name] {
-            field
-                .widthAnchor()
-                .constraintEqualToAnchor(&adding.widthAnchor())
-                .setActive(true);
-        }
-
         let this = Self::alloc(mtm).set_ivars(Ivars {
             list: RefCell::default(),
             chosen: RefCell::default(),
             reloading: Cell::new(false),
             table,
             list_note,
-            adding,
-            code,
-            code_length: Cell::new(0),
-            code_hint,
-            code_problem,
-            name,
-            add_failure,
-            save,
+            adding: AddContactForm::new(mtm),
             detail,
             detail_name,
             detail_code,
@@ -361,24 +267,12 @@ impl ContactList {
         // SAFETY: initWithFrame: is NSView's designated initialiser.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
         let ivars = this.ivars();
-        for control in [
-            &add,
-            &cancel,
-            &ivars.save,
-            &rename,
-            &replace,
-            &ivars.verified,
-            &remove,
-        ] {
+        for control in [&add, &rename, &replace, &ivars.verified, &remove] {
             // SAFETY: the column answers the buttons' actions, and keeps them alive.
             unsafe { control.setTarget(Some(&this)) };
         }
-        // SAFETY: the column is the delegate of its fields and the data source and delegate of its
-        // table, and outlives them.
+        // SAFETY: the column is the data source and delegate of its table, and outlives it.
         unsafe {
-            let delegate = ProtocolObject::from_ref(&*this);
-            ivars.code.setDelegate(Some(delegate));
-            ivars.name.setDelegate(Some(delegate));
             ivars
                 .table
                 .setDataSource(Some(ProtocolObject::from_ref(&*this)));
@@ -408,6 +302,12 @@ impl ContactList {
                 .setActive(true);
         }
         ivars.adding.setHidden(true);
+        let weak = Weak::from_retained(&this);
+        changes::watch(move |_| {
+            if let Some(list) = weak.load() {
+                list.reload();
+            }
+        });
         this.reload();
         this
     }
@@ -531,25 +431,23 @@ impl ContactList {
         // SAFETY: a nil sender is allowed.
         unsafe { ivars.table.deselectAll(None) };
         ivars.reloading.set(false);
-        for field in [&ivars.code, &ivars.name] {
-            field.setStringValue(&NSString::new());
-        }
-        ivars.code_length.set(0);
-        ivars.add_failure.setHidden(true);
         ivars.adding.setHidden(false);
-        self.check_code(false);
         self.show_chosen();
-        if let Some(window) = self.window() {
-            window.makeFirstResponder(Some(&ivars.code));
-        }
+        let weak = Weak::from_retained(&self.retain());
+        ivars.adding.start(None, move |saved| {
+            let Some(this) = weak.load() else { return };
+            this.ivars().adding.setHidden(true);
+            match saved {
+                Some(contact) => {
+                    *this.ivars().chosen.borrow_mut() = Some(contact.code().to_owned());
+                    this.reload();
+                }
+                None => this.show_chosen(),
+            }
+        });
     }
 
-    /// «Adicionar contacto» closed, with nothing saved.
-    fn stop_adding(&self) {
-        self.close_adding();
-        self.show_chosen();
-    }
-
+    /// «Adicionar contacto» closed, with nothing saved: a contact was chosen in the list.
     fn close_adding(&self) {
         let ivars = self.ivars();
         if let Some(window) = self.window() {
@@ -558,98 +456,14 @@ impl ContactList {
         ivars.adding.setHidden(true);
     }
 
-    fn is_code_field(&self, notification: &NSNotification) -> bool {
-        let code: *const NSTextField = &*self.ivars().code;
-        notification
-            .object()
-            .is_some_and(|field| std::ptr::eq(Retained::as_ptr(&field).cast(), code))
-    }
-
-    /// Checks the code as it is now. A code that cannot be saved is explained, and the name is
-    /// asked for only once it can; «not valid» waits for a code that is `whole`: pasted, or a
-    /// field that was left.
-    fn check_code(&self, whole: bool) {
-        let ivars = self.ivars();
-        let text = ivars.code.stringValue().to_string();
-        let checked = if text.trim().is_empty() {
-            Err(None)
-        } else {
-            contacts().check_new_code(&text).map_err(Some)
-        };
-        let problem = match checked {
-            Err(Some(HideError::InvalidCode)) if !whole => None,
-            Err(problem) => problem,
-            Ok(()) => None,
-        };
-        match problem {
-            Some(problem) => {
-                ivars
-                    .code_problem
-                    .setStringValue(&code_explanation(problem, &text));
-                ivars.code_problem.setHidden(false);
-                ivars.code_hint.setHidden(true);
-            }
-            None => {
-                ivars.code_problem.setHidden(true);
-                ivars.code_hint.setHidden(false);
-            }
-        }
-        let accepted = checked.is_ok();
-        let was_enabled = ivars.name.isEnabled();
-        ivars.name.setEnabled(accepted);
-        if accepted
-            && !was_enabled
-            && whole
-            && let Some(window) = self.window()
-        {
-            window.makeFirstResponder(Some(&ivars.name));
-        }
-        self.update_save();
-    }
-
-    /// «Guardar» once the code can be saved and there is a name.
-    fn update_save(&self) {
-        let ivars = self.ivars();
-        let named = !ivars.name.stringValue().to_string().trim().is_empty();
-        ivars.save.setEnabled(ivars.name.isEnabled() && named);
-    }
-
-    fn save_new(&self) {
-        let ivars = self.ivars();
-        let code = ivars.code.stringValue().to_string();
-        match contacts().add(&code, &ivars.name.stringValue().to_string()) {
-            Ok(contact) => {
-                self.close_adding();
-                *ivars.chosen.borrow_mut() = Some(contact.code().to_owned());
-                self.reload();
-            }
-            Err(
-                problem @ (HideError::InvalidCode
-                | HideError::DuplicateContact
-                | HideError::OwnCode),
-            ) => {
-                ivars
-                    .code_problem
-                    .setStringValue(&code_explanation(problem, &code));
-                ivars.code_problem.setHidden(false);
-                ivars.code_hint.setHidden(true);
-                ivars.add_failure.setHidden(true);
-            }
-            Err(failure) => {
-                ivars.add_failure.setStringValue(&explanation(failure));
-                ivars.add_failure.setHidden(false);
-            }
-        }
-    }
-
     /// The contact as a change left it, or why it was refused. `draft` is the code offered,
     /// to say under which name it is already saved.
-    fn changed(&self, change: Result<Contact, HideError>, draft: &str) {
-        match change {
+    fn changed(&self, outcome: Result<Contact, HideError>, change: Change, draft: &str) {
+        match outcome {
             Ok(contact) => {
                 self.ivars().detail_failure.setHidden(true);
                 *self.ivars().chosen.borrow_mut() = Some(contact.code().to_owned());
-                self.reload();
+                changes::announce(change);
             }
             Err(failure) => {
                 self.reload();
@@ -667,7 +481,7 @@ impl ContactList {
         let answer = field.clone();
         self.present(&alert, move |this| {
             let name = answer.stringValue().to_string();
-            this.changed(contacts().rename(&contact, &name), "");
+            this.changed(contacts().rename(&contact, &name), Change::Contacts, "");
         });
     }
 
@@ -692,7 +506,15 @@ impl ContactList {
         let answer = field.clone();
         self.present(&alert, move |this| {
             let code = answer.stringValue().to_string();
-            this.changed(contacts().replace_code(&contact, &code), &code);
+            let replaced = contacts().replace_code(&contact, &code);
+            let change = match &replaced {
+                Ok(new) => Change::CodeReplaced {
+                    from: contact.code().to_owned(),
+                    to: new.code().to_owned(),
+                },
+                Err(_) => Change::Contacts,
+            };
+            this.changed(replaced, change, &code);
         });
     }
 
@@ -712,7 +534,7 @@ impl ContactList {
         self.present(&alert, move |this| match contacts().remove(&contact) {
             Ok(()) => {
                 *this.ivars().chosen.borrow_mut() = None;
-                this.reload();
+                changes::announce(Change::Contacts);
             }
             Err(failure) => this.say(&explanation(failure)),
         });
@@ -780,57 +602,6 @@ fn row_view(contact: &Contact, mtm: MainThreadMarker) -> Retained<NSView> {
     ))
 }
 
-/// What is wrong with the code in `text`: the iPhone's explanation, with the name a code already
-/// saved has.
-fn code_explanation(problem: HideError, text: &str) -> Retained<NSString> {
-    if problem == HideError::DuplicateContact
-        && let Ok(Some(existing)) = contacts().contact_with_code(text)
-    {
-        return format(
-            &tr("Este código já está guardado como «%@»."),
-            &[NSString::from_str(existing.name())],
-        );
-    }
-    explanation(problem)
-}
-
-/// A field that takes a code: nothing the system suggests or corrects goes into it, as with
-/// `autocorrectionDisabled()` on the iPhone. A code is pasted whole, and a word completed or
-/// predicted into it (macOS 14 accepts a prediction with Tab) would make it another code.
-fn for_codes(field: &NSTextField) {
-    field.setAutomaticTextCompletionEnabled(false);
-    // The input traits of macOS 14 and later (NSTextInputTraitTypeNo is 1); older systems
-    // have none to turn off.
-    const NO: NSInteger = 1;
-    // SAFETY: each setter is sent only where the field answers it, and takes an
-    // NSTextInputTraitType, an NSInteger.
-    unsafe {
-        if field.respondsToSelector(sel!(setInlinePredictionType:)) {
-            let () = msg_send![field, setInlinePredictionType: NO];
-        }
-        if field.respondsToSelector(sel!(setAutocorrectionType:)) {
-            let () = msg_send![field, setAutocorrectionType: NO];
-        }
-        if field.respondsToSelector(sel!(setSpellCheckingType:)) {
-            let () = msg_send![field, setSpellCheckingType: NO];
-        }
-        if field.respondsToSelector(sel!(setTextCompletionType:)) {
-            let () = msg_send![field, setTextCompletionType: NO];
-        }
-    }
-}
-
-fn text_field(
-    placeholder: &NSString,
-    identifier: &str,
-    mtm: MainThreadMarker,
-) -> Retained<NSTextField> {
-    let field = NSTextField::textFieldWithString(&NSString::new(), mtm);
-    field.setPlaceholderString(Some(placeholder));
-    field.setAccessibilityIdentifier(Some(&NSString::from_str(identifier)));
-    field
-}
-
 /// The field of a sheet, with `text` in it.
 fn sheet_field(
     text: &NSString,
@@ -844,32 +615,4 @@ fn sheet_field(
         NSSize::new(300.0, 24.0),
     ));
     field
-}
-
-fn failure_label(mtm: MainThreadMarker) -> Retained<NSTextField> {
-    let failure = label(&NSString::new(), false, mtm);
-    failure.setTextColor(Some(&NSColor::systemRedColor()));
-    failure.setHidden(true);
-    failure
-}
-
-fn header(text: &NSString, mtm: MainThreadMarker) -> Retained<NSTextField> {
-    let header = NSTextField::labelWithString(text, mtm);
-    header.setFont(Some(&NSFont::boldSystemFontOfSize(
-        NSFont::smallSystemFontSize(),
-    )));
-    header.setTextColor(Some(&NSColor::secondaryLabelColor()));
-    header
-}
-
-/// A vertical stack whose views are as wide as it is.
-fn column(views: &[&NSView], mtm: MainThreadMarker) -> Retained<NSStackView> {
-    let column = stack(views, NSUserInterfaceLayoutOrientation::Vertical, mtm);
-    column.setAlignment(NSLayoutAttribute::Leading);
-    for view in views {
-        view.widthAnchor()
-            .constraintLessThanOrEqualToAnchor(&column.widthAnchor())
-            .setActive(true);
-    }
-    column
 }

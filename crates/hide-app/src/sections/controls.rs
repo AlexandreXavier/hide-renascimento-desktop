@@ -5,9 +5,9 @@ use objc2::rc::Retained;
 use objc2::runtime::Sel;
 use objc2::{AllocAnyThread, MainThreadMarker};
 use objc2_app_kit::{
-    NSButton, NSColor, NSImage, NSImageView, NSLayoutAttribute, NSLayoutConstraintOrientation,
-    NSProgressIndicator, NSProgressIndicatorStyle, NSStackView, NSStackViewDistribution,
-    NSTextField, NSUserInterfaceLayoutOrientation, NSView,
+    NSButton, NSColor, NSFont, NSImage, NSImageView, NSLayoutAttribute,
+    NSLayoutConstraintOrientation, NSProgressIndicator, NSProgressIndicatorStyle, NSStackView,
+    NSStackViewDistribution, NSTextField, NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_foundation::{NSArray, NSData, NSEdgeInsets, NSString};
 
@@ -133,4 +133,34 @@ pub(super) fn pin(view: &NSView, container: &NSView) {
     ] {
         constraint.setActive(true);
     }
+}
+
+/// A label for what went wrong, in red, hidden until there is something to say.
+pub(super) fn failure_label(mtm: MainThreadMarker) -> Retained<NSTextField> {
+    let failure = label(&NSString::new(), false, mtm);
+    failure.setTextColor(Some(&NSColor::systemRedColor()));
+    failure.setHidden(true);
+    failure
+}
+
+/// The small title over a group of controls.
+pub(super) fn header(text: &NSString, mtm: MainThreadMarker) -> Retained<NSTextField> {
+    let header = NSTextField::labelWithString(text, mtm);
+    header.setFont(Some(&NSFont::boldSystemFontOfSize(
+        NSFont::smallSystemFontSize(),
+    )));
+    header.setTextColor(Some(&NSColor::secondaryLabelColor()));
+    header
+}
+
+/// A vertical stack whose views are as wide as it is.
+pub(super) fn column(views: &[&NSView], mtm: MainThreadMarker) -> Retained<NSStackView> {
+    let column = stack(views, NSUserInterfaceLayoutOrientation::Vertical, mtm);
+    column.setAlignment(NSLayoutAttribute::Leading);
+    for view in views {
+        view.widthAnchor()
+            .constraintLessThanOrEqualToAnchor(&column.widthAnchor())
+            .setActive(true);
+    }
+    column
 }

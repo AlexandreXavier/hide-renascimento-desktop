@@ -4,7 +4,7 @@
 //! `https://app.hideapp.uk/#contacto=<código>`, to copy or share.
 
 use hide_core::{HideError, Identity, qr_png};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{
     AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
@@ -20,6 +20,7 @@ use objc2_foundation::{
 
 use super::contact_list::ContactList;
 use super::controls::{button, columns, image, label, pin, stack};
+use crate::changes::{self, Change};
 use crate::explanation::explanation;
 use crate::identity::identity;
 use crate::text::tr;
@@ -52,7 +53,10 @@ define_class!(
     impl ContactsView {
         #[unsafe(method(createIdentity:))]
         fn create_identity(&self, _sender: Option<&AnyObject>) {
-            self.show(identity().create().map(Some));
+            match identity().create() {
+                Ok(_) => changes::announce(Change::Identity),
+                Err(error) => self.show(Err(error)),
+            }
         }
 
         #[unsafe(method(copyLink:))]
@@ -185,6 +189,13 @@ impl ContactsView {
         fill.setPriority(750.0);
         fill.setActive(true);
 
+        // The identity may be created in Ocultar, by the first addressed message.
+        let weak = Weak::from_retained(&this);
+        changes::watch(move |change| {
+            if let (Change::Identity, Some(view)) = (change, weak.load()) {
+                view.show(identity().code());
+            }
+        });
         this.show(identity().code());
         this
     }
