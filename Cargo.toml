@@ -136,6 +136,10 @@ secp256k1 = { version = "=0.33.1", default-features = false, features = ["std"] 
 getrandom = "=0.4.3"
 # hide-core: the verification number of a contact (SHA-256), and the contacts as JSON.
 sha2 = { version = "=0.11.2", default-features = false }
+# hide-core: NIP-44 v2, the encryption of an addressed message (HKDF and HMAC on SHA-256, ChaCha20).
+hkdf = { version = "=0.13.0", default-features = false }
+hmac = { version = "=0.13.0", default-features = false }
+chacha20 = { version = "=0.10.2", default-features = false, features = ["cipher"] }
 # hide-core: the QR of «O meu código», with no image library.
 qrcode = { version = "=0.15.0", default-features = false }
 # The tests read the QR back; the app reads QR codes in images from the contacts ticket on.

@@ -10,12 +10,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hide_core::Hide;
+use hide_core::{Contacts, Hide, Identity, MemoryContactsStorage, MemoryIdentityStorage};
 use hide_macos::ImageIODecoder;
 use serde_json::{Value, json};
 use support::{Format, photo, text_of_bytes};
 
 const MESSAGE: &str = "Só para ver — ação, coração 🌿\nsegunda linha";
+const ADDRESSED: &str = "Só para ti — ação, coração 🌿\nsegunda linha";
 
 fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -28,8 +29,13 @@ fn web() -> PathBuf {
 }
 
 /// What scripts/web-read.mjs says the HIDE web extracts from each image, as it is and after what a
-/// messaging app does to it.
+/// messaging app does to it, on a device with no identity.
 fn web_reads(web: &Path, images: &[Vec<u8>]) -> Vec<Value> {
+    web_reads_as(web, None, images)
+}
+
+/// The same, on a device whose identity is `secret_key` (hexadecimal), when there is one.
+fn web_reads_as(web: &Path, secret_key: Option<&str>, images: &[Vec<u8>]) -> Vec<Value> {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
@@ -50,6 +56,7 @@ fn web_reads(web: &Path, images: &[Vec<u8>]) -> Vec<Value> {
         .arg("node")
         .arg(repository().join("scripts/web-read.mjs"))
         .arg(web)
+        .args(secret_key.map(|key| ["--as", key]).into_iter().flatten())
         .args(&files)
         .output()
         .expect("node runs");
@@ -114,4 +121,60 @@ fn the_web_extracts_what_rust_hid_in_several_sizes_full_and_after_transport() {
         assert!(reading["resized"]["text"].is_null(), "{name}, resized");
         assert!(reading["resized"]["error"].is_string(), "{name}, resized");
     }
+}
+
+/// One of the HIDE web's test identities (tests/fixtures/web/index.json).
+fn web_identity(label: &str) -> Value {
+    let path = repository().join("crates/hide-macos/tests/fixtures/web/index.json");
+    let index: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    index["testIdentities"][label].clone()
+}
+
+#[test]
+fn the_web_of_the_recipient_extracts_an_addressed_message_and_names_the_sender_and_another_does_not()
+ {
+    let web = web();
+    if !web.join("tests/helpers.mjs").exists() {
+        eprintln!("no HIDE web checkout at {}: skipped", web.display());
+        return;
+    }
+    // The sender is this Mac, with one of the web's test keys; the recipient reads on the web.
+    let (sender, recipient, third) = (
+        web_identity("remetente"),
+        web_identity("destinatario"),
+        web_identity("terceira"),
+    );
+    let key = |identity: &Value| {
+        let hex = identity["secretKey"].as_str().unwrap();
+        (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect::<Vec<u8>>()
+    };
+    let identity = Identity::new(MemoryIdentityStorage::with_secret_key(&key(&sender)));
+    let contacts = Contacts::new(MemoryContactsStorage::new(), identity.clone());
+    let contact = contacts
+        .add(recipient["code"].as_str().unwrap(), "Destinatário")
+        .unwrap();
+    let hide = Hide::new(ImageIODecoder);
+    let cover = hide
+        .cover(&photo(1600, 1200, Format::Png).unwrap())
+        .unwrap();
+    let hidden = hide
+        .hide_for(ADDRESSED, &cover, &contact, &identity)
+        .unwrap()
+        .png;
+
+    let said = json!({ "text": ADDRESSED, "sender": sender["code"] });
+    let as_recipient = &web_reads_as(
+        &web,
+        recipient["secretKey"].as_str(),
+        std::slice::from_ref(&hidden),
+    )[0];
+    assert_eq!(as_recipient["direct"], said);
+    for quality in ["50", "75", "90"] {
+        assert_eq!(as_recipient["jpeg"][quality], said, "JPEG {quality}");
+    }
+    let as_third = &web_reads_as(&web, third["secretKey"].as_str(), &[hidden])[0];
+    assert_eq!(as_third["direct"], json!({ "error": "NOT_FOR_YOU" }));
 }

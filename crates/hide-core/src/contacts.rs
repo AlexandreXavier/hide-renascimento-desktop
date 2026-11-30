@@ -30,6 +30,10 @@ impl Contact {
         }
     }
 
+    pub(crate) fn public_key(&self) -> &[u8; KEY_BYTES] {
+        &self.public_key
+    }
+
     /// The code this person shared.
     pub fn code(&self) -> &str {
         &self.code

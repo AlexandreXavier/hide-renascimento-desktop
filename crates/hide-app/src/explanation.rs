@@ -37,6 +37,9 @@ pub(crate) fn explanation(error: HideError) -> Retained<NSString> {
         HideError::NotForYou => tr(
             "Esta mensagem não é para si: só a identidade a quem foi destinada a consegue extrair. Se criou uma identidade nova neste dispositivo, as mensagens destinadas à anterior já não podem ser extraídas.",
         ),
+        HideError::UnsupportedVersion => tr(
+            "Esta mensagem destinada foi criada por uma versão mais recente da HIDE. Atualize a app para a extrair.",
+        ),
         HideError::IdentityUnavailable => tr(
             "Não foi possível ler nem guardar a identidade deste dispositivo. Desbloqueie o dispositivo e tente novamente.",
         ),

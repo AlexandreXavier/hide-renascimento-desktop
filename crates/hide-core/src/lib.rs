@@ -3,7 +3,8 @@
 //! It is portable: nothing from Apple, and no `unsafe`. Opening images and keeping the identity and
 //! the contacts sit behind traits that `hide-macos` implements.
 //!
-//! - [`Hide`]: Ocultar and Extrair, with the [`ImageDecoder`] it opens images with.
+//! - [`Hide`]: Ocultar and Extrair, open or addressed, with the [`ImageDecoder`] it opens images
+//!   with. An addressed message is sealed with NIP-44 v2 (`nip44`, `sealed`).
 //! - [`CoverImage`]: an image opened to carry a message, with what fits in it.
 //! - [`HiddenImage`]: the PNG Ocultar hands over, checked first.
 //! - [`Identity`]: the identity of this device and its code, kept by an [`IdentityStorage`].
@@ -22,8 +23,10 @@ mod hide;
 mod identity;
 mod image;
 mod keys;
+mod nip44;
 mod png;
 mod qr;
+mod sealed;
 
 pub use contacts::{Contact, Contacts, ContactsStorage, MemoryContactsStorage};
 pub use cover::CoverImage;

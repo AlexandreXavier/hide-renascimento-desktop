@@ -34,6 +34,8 @@ pub enum HideError {
     VerificationFailed,
     /// An addressed message that the identity on this device cannot open.
     NotForYou,
+    /// An addressed message in an envelope of a newer version than this one knows.
+    UnsupportedVersion,
     /// The identity of this device could not be read or kept: the Keychain is locked or failed.
     IdentityUnavailable,
     /// The text holds no valid code.
@@ -68,6 +70,7 @@ impl HideError {
             HideError::CapacityExceeded => "CAPACITY_EXCEEDED",
             HideError::VerificationFailed => "VERIFICATION_FAILED",
             HideError::NotForYou => "NOT_FOR_YOU",
+            HideError::UnsupportedVersion => "UNSUPPORTED_VERSION",
             HideError::IdentityUnavailable => "IDENTITY_UNAVAILABLE",
             HideError::InvalidCode => "INVALID_CODE",
             HideError::DuplicateContact => "DUPLICATE_CONTACT",

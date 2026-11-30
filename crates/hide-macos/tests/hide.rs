@@ -42,7 +42,8 @@ fn what_is_hidden_is_what_is_extracted() {
             hide().extract(&hidden.png),
             Ok(ExtractedMessage {
                 text: MESSAGE.into(),
-                kind: Kind::Open
+                kind: Kind::Open,
+                sender_code: None,
             }),
             "{width} × {height}"
         );

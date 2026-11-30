@@ -13,6 +13,9 @@ secp256k1.workspace = true
 getrandom.workspace = true
 qrcode.workspace = true
 sha2.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+chacha20.workspace = true
 serde_json.workspace = true
 
 [lints]
