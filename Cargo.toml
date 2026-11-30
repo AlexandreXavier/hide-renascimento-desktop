@@ -115,6 +115,12 @@ objc2-image-io = { version = "=0.3.2", default-features = false, features = [
     "CGImageSource",
     "objc2-core-graphics",
 ] }
+# hide-macos: the identity in the Keychain.
+objc2-security = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "SecBase",
+    "SecItem",
+] }
 # hide-core: inflate and deflate for the PNG, and CRC-32 for the PNG and the envelope.
 miniz_oxide = "=0.9.1"
 crc32fast = "=1.5.6"

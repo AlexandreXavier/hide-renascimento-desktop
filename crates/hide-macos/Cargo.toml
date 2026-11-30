@@ -11,6 +11,7 @@ hide-core.workspace = true
 objc2-core-foundation.workspace = true
 objc2-core-graphics.workspace = true
 objc2-image-io.workspace = true
+objc2-security.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
