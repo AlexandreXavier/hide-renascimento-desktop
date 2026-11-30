@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use hide_app::{Dropped, Paste, ReceivedImage};
+use hide_app::{Dropped, FormField, FormPaste, Paste, ReceivedImage};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
@@ -14,6 +14,9 @@ use objc2_app_kit::{
     NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting,
 };
 use objc2_foundation::{NSArray, NSData, NSString, NSURL};
+
+/// The link of a code (NIP-19's example).
+const LINK: &str = "https://app.hideapp.uk/#contacto=npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg";
 
 /// A pasteboard of its own, with one item holding `data` for each type.
 fn pasteboard(data: &[(&NSString, &[u8])]) -> Retained<NSPasteboard> {
@@ -309,4 +312,100 @@ fn an_empty_clipboard_is_left_to_the_message_being_written() {
 
     assert_eq!(Paste::in_ocultar(&empty, true), Paste::Message);
     assert_eq!(Paste::in_ocultar(&empty, false), Paste::Nothing);
+}
+
+// What ⌘V (or a drop) does in «Adicionar contacto», whose fields take typed text and whose image is
+// read for its QR.
+//
+// The rule: a file or an image is read for its QR, except for words that belong in the field: in
+// the code, words that hold a code; in the name, any words.
+
+/// A screenshot on the clipboard (⌃⇧⌘4): the PNG and the TIFF, no words.
+#[test]
+fn a_screenshot_is_read_for_its_qr_in_either_field_or_outside_them() {
+    // SAFETY: constants of AppKit.
+    let (png, tiff) = unsafe { (NSPasteboardTypePNG, NSPasteboardTypeTIFF) };
+    let screenshot = pasteboard(&[(png, b"\x89PNG"), (tiff, b"II*\0")]);
+
+    for field in [Some(FormField::Code), Some(FormField::Name), None] {
+        assert_eq!(
+            FormPaste::of(&screenshot, field),
+            FormPaste::Qr,
+            "{field:?}"
+        );
+    }
+}
+
+#[test]
+fn a_link_or_a_code_goes_into_the_field() {
+    // SAFETY: a constant of AppKit.
+    let text = unsafe { NSPasteboardTypeString };
+    let link = pasteboard(&[(text, LINK.as_bytes())]);
+
+    assert_eq!(FormPaste::of(&link, Some(FormField::Code)), FormPaste::Text);
+    assert_eq!(FormPaste::of(&link, Some(FormField::Name)), FormPaste::Text);
+    assert_eq!(FormPaste::of(&link, None), FormPaste::Nothing);
+}
+
+/// Some apps put a picture of the words beside them.
+#[test]
+fn words_with_a_code_go_into_the_code_even_with_an_image() {
+    // SAFETY: constants of AppKit.
+    let (text, tiff) = unsafe { (NSPasteboardTypeString, NSPasteboardTypeTIFF) };
+    let both = pasteboard(&[(text, LINK.as_bytes()), (tiff, b"II*\0")]);
+
+    assert_eq!(FormPaste::of(&both, Some(FormField::Code)), FormPaste::Text);
+    assert_eq!(FormPaste::of(&both, None), FormPaste::Qr);
+}
+
+/// A browser's «Copy image» puts the image with its address or its HTML, which hold no code.
+#[test]
+fn an_image_copied_with_its_address_is_read_for_its_qr() {
+    // SAFETY: constants of AppKit.
+    let (text, png) = unsafe { (NSPasteboardTypeString, NSPasteboardTypePNG) };
+    let html = NSString::from_str("public.html");
+    let with_address = pasteboard(&[(png, b"\x89PNG"), (text, b"https://example.com/qr.png")]);
+    let with_html = pasteboard(&[(png, b"\x89PNG"), (&html, b"<img>")]);
+
+    assert_eq!(
+        FormPaste::of(&with_address, Some(FormField::Code)),
+        FormPaste::Qr
+    );
+    for field in [FormField::Code, FormField::Name] {
+        assert_eq!(FormPaste::of(&with_html, Some(field)), FormPaste::Qr);
+    }
+}
+
+#[test]
+fn words_go_into_the_name_even_with_an_image() {
+    // SAFETY: constants of AppKit.
+    let (text, tiff) = unsafe { (NSPasteboardTypeString, NSPasteboardTypeTIFF) };
+    let both = pasteboard(&[(text, b"Rui"), (tiff, b"II*\0")]);
+
+    assert_eq!(FormPaste::of(&both, Some(FormField::Name)), FormPaste::Text);
+}
+
+#[test]
+fn a_file_copied_in_finder_is_read_for_its_qr_even_in_a_field() {
+    // SAFETY: constants of AppKit.
+    let (url, text) = unsafe { (NSPasteboardTypeFileURL, NSPasteboardTypeString) };
+    // A file whose name holds a code.
+    let file = file_url(&fixture("aberta.png"));
+    let finder = pasteboard(&[(url, &file), (text, LINK.as_bytes())]);
+
+    for field in [Some(FormField::Code), Some(FormField::Name), None] {
+        assert_eq!(FormPaste::of(&finder, field), FormPaste::Qr, "{field:?}");
+    }
+}
+
+#[test]
+fn an_empty_clipboard_is_left_to_the_field() {
+    let empty = NSPasteboard::pasteboardWithUniqueName();
+    empty.clearContents();
+
+    assert_eq!(
+        FormPaste::of(&empty, Some(FormField::Code)),
+        FormPaste::Text
+    );
+    assert_eq!(FormPaste::of(&empty, None), FormPaste::Nothing);
 }

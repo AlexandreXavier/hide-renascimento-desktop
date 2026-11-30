@@ -3,6 +3,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/hide-core", "crates/hide-macos", "crates/hide-app"]
+# A stand-in for a dependency of a dependency, below ([patch.crates-io]).
+exclude = ["crates/stubs"]
 
 [workspace.package]
 version = "1.0.0"
@@ -19,25 +21,33 @@ objc2 = "=0.6.5"
 block2 = "=0.6.2"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "block2",
     "NSArray",
     "NSBundle",
     "NSData",
     "NSDictionary",
+    "NSDistributedNotificationCenter",
     "NSError",
+    "NSFileManager",
     "NSFormatter",
     "NSGeometry",
+    "NSIndexSet",
     "NSNotification",
     "NSNumberFormatter",
     "NSObject",
     "NSOperation",
+    "NSPathUtilities",
     "NSString",
     "NSURL",
+    "NSUserActivity",
     "NSValue",
 ] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSAccessibility",
     "NSAccessibilityProtocols",
+    "NSActionCell",
+    "NSAlert",
     "NSApplication",
     "NSButton",
     "NSCell",
@@ -72,8 +82,12 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSStackView",
     "NSTabView",
     "NSTabViewItem",
+    "NSTableColumn",
+    "NSTableHeaderView",
+    "NSTableView",
     "NSText",
     "NSTextField",
+    "NSTextFieldCell",
     "NSTextView",
     "NSToolbar",
     "NSToolbarItem",
@@ -115,9 +129,43 @@ objc2-image-io = { version = "=0.3.2", default-features = false, features = [
     "CGImageSource",
     "objc2-core-graphics",
 ] }
+# hide-macos: the identity in the Keychain.
+objc2-security = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "SecBase",
+    "SecItem",
+] }
 # hide-core: inflate and deflate for the PNG, and CRC-32 for the PNG and the envelope.
 miniz_oxide = "=0.9.1"
 crc32fast = "=1.5.6"
+# hide-core: the keys of the identity on libsecp256k1, from the system's random source.
+secp256k1 = { version = "=0.33.1", default-features = false, features = ["std"] }
+getrandom = "=0.4.3"
+# hide-core: the verification number of a contact (SHA-256), and the contacts as JSON.
+sha2 = { version = "=0.11.2", default-features = false }
+# hide-core: NIP-44 v2, the encryption of an addressed message (HKDF and HMAC on SHA-256, ChaCha20).
+hkdf = { version = "=0.13.0", default-features = false }
+hmac = { version = "=0.13.0", default-features = false }
+chacha20 = { version = "=0.10.2", default-features = false, features = ["cipher"] }
+# hide-core: the QR of «O meu código», with no image library.
+qrcode = { version = "=0.15.0", default-features = false }
+# hide-core: reads the QR of another person's code in an image. A port of ZXing; encoding_rs is
+# what it takes to build.
+rxing = { version = "=0.9.4", default-features = false, features = [
+    "decoders",
+    "encoding_rs",
+    "multi_barcode_readers",
+    "qrcode",
+] }
+# The tests read the QR of «O meu código» back with a second reader. Not in the app: part of it is
+# under ISC.
+rqrr = { version = "=0.11.0", default-features = false }
+
+# rxing's chrono asks iana-time-zone for the Mac's time zone through CoreFoundation, which would
+# put a crate of Apple's frameworks among the portable engine's dependencies (ADR-0001). Nothing
+# here asks for the time zone: the stand-in answers that there is none.
+[patch.crates-io]
+iana-time-zone = { path = "crates/stubs/iana-time-zone" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

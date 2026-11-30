@@ -52,6 +52,18 @@ final class ExtractUITests: XCTestCase {
         assertExplained("Esta imagem está protegida por palavra-passe e só se abre na interface histórica da HIDE web.", in: app)
     }
 
+    /// Addressed to one of the web's test identities; the app here has the UI tests' identity,
+    /// which is none.
+    func testAMessageAddressedToSomeoneElseSaysItIsNotForYou() {
+        let app = extract("destinada.png")
+        let shown = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "Esta mensagem não é para si")).firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 10), "the window never said the message is not for you")
+        XCTAssertTrue((shown.value as? String ?? "").contains("identidade nova"), "the lost identity must be explained")
+        XCTAssertFalse(app.textViews["mensagem-extraida"].exists, "no content may be shown")
+        XCTAssertFalse(app.buttons["Copiar"].exists, "there is nothing to copy")
+        XCTAssertFalse(app.staticTexts["remetente"].exists, "nobody is named")
+    }
+
     func testANewImageReplacesTheOneBefore() {
         let app = extract("aberta.png")
         XCTAssertNotNil(app.extractedMessage())

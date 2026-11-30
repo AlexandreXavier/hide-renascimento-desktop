@@ -181,3 +181,48 @@ fn delivering_without_a_result_does_nothing() {
     flow.delivered();
     assert!(matches!(flow.stage(), HideStage::Editing));
 }
+
+/// A contact saved from one of the HIDE web's test codes (`destinatario` in the fixtures' index).
+fn contact() -> hide_core::Contact {
+    let identity = hide_core::Identity::new(hide_core::MemoryIdentityStorage::new());
+    let contacts = hide_core::Contacts::new(hide_core::MemoryContactsStorage::new(), identity);
+    contacts
+        .add(
+            "npub1vqxnuq0z9yuhwuua75qdfrn8p9j8vcqx2eq0xa9zmlettlj0vkks7vvhym",
+            "Destinatário",
+        )
+        .unwrap()
+}
+
+#[test]
+fn a_message_for_a_contact_has_the_space_of_an_addressed_message() {
+    let mut flow = ready();
+    assert_eq!(flow.recipient(), None, "anyone, as Ocultar opens");
+    assert_eq!(flow.capacity(), Some(578));
+    flow.set_recipient(Some(contact()));
+    assert_eq!(flow.recipient(), Some(&contact()));
+    // The web counts 320 bytes for an addressed message in 640 × 480 px.
+    assert_eq!(flow.capacity(), Some(320));
+    assert_eq!(flow.blocker(320), None);
+    assert_eq!(flow.blocker(400), Some(Blocker::TooLong { by: 80 }));
+    flow.set_recipient(None);
+    assert_eq!(flow.blocker(400), None);
+}
+
+#[test]
+fn starting_over_makes_the_message_for_anyone_again() {
+    let mut flow = ready();
+    flow.set_recipient(Some(contact()));
+    flow.start_over();
+    assert_eq!(flow.recipient(), None);
+}
+
+#[test]
+fn the_recipient_stays_while_the_result_is_closed_before_it_left() {
+    let mut flow = ready();
+    flow.set_recipient(Some(contact()));
+    let (ticket, cover) = flow.start_hiding(MESSAGE.len()).unwrap();
+    assert!(flow.hidden(ticket, Ok(hidden(&cover))));
+    assert!(!flow.close_result());
+    assert_eq!(flow.recipient(), Some(&contact()));
+}

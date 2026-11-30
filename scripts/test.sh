@@ -7,6 +7,12 @@
 #
 # ARGS go to xcodebuild, e.g. CODE_SIGNING_ALLOWED=NO, or -only-testing:HIDEUITests/SectionsUITests.
 # Set HIDE_DERIVED_DATA to put Xcode's build elsewhere, and CARGO_TARGET_DIR for cargo's.
+#
+# Signing: the Keychain group of the identity, the app group of the contacts and the associated
+# domain of the contact links need the app signed with the development profile «HIDE para Mac
+# Development» and an Apple Development identity of the team. Where both are installed the app is
+# signed with them; elsewhere, as on CI, it is built unsigned, and the UI tests refuse to run.
+# HIDE_SIGN=yes or HIDE_SIGN=no decides instead of looking.
 # Exit status is the tests' own.
 set -euo pipefail
 
@@ -58,6 +64,39 @@ app_views_png_and_jpeg() {
   [ "$types" = '["public.png","public.jpeg"]' ] && [ "$role" = Viewer ] && [ "$rank" = Alternate ]
 }
 
+# Whether this Mac has what signing the app takes: an Apple Development identity and the profile.
+can_sign() {
+  security find-identity -v -p codesigning 2>/dev/null | grep -q '"Apple Development: ' \
+    && grep -qs "HIDE para Mac Development" \
+      "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"* \
+      "$HOME/Library/MobileDevice/Provisioning Profiles/"*
+}
+
+signing=()
+case "${HIDE_SIGN:-auto}" in
+  yes) ;;
+  no) signing=(CODE_SIGNING_ALLOWED=NO) ;;
+  *) can_sign || signing=(CODE_SIGNING_ALLOWED=NO) ;;
+esac
+for arg in "$@"; do
+  [ "$arg" != CODE_SIGNING_ALLOWED=NO ] || signing=(CODE_SIGNING_ALLOWED=NO)
+done
+
+# The app signed carries the Keychain group of the identity, the app group of the contacts and the
+# domain whose contact links open it.
+app_has_its_entitlements() {
+  local app="$derived/Build/Products/Release/HIDE.app"
+  local entitlements keychain apps domains
+  entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
+  keychain=$(plutil -extract keychain-access-groups json -o - - <<< "$entitlements" 2>/dev/null || true)
+  # The dots of the key are escaped: plutil reads a dot as a step into the plist.
+  apps=$(plutil -extract 'com\.apple\.security\.application-groups' json -o - - <<< "$entitlements" 2>/dev/null || true)
+  domains=$(plutil -extract 'com\.apple\.developer\.associated-domains' json -o - - <<< "$entitlements" 2>/dev/null || true)
+  echo "keychain groups: ${keychain:-none}; app groups: ${apps:-none}; associated domains: ${domains:-none}"
+  [ "$keychain" = '["635BWCCT3R.uk.hideapp.hide"]' ] && [ "$apps" = '["group.uk.hideapp.hide"]' ] \
+    && [ "$domains" = '["applinks:app.hideapp.uk"]' ]
+}
+
 cd "$root"
 : > "$log"
 echo "log: $log"
@@ -68,13 +107,19 @@ case "$target" in
     run cargo test --workspace --locked
     core_is_portable ;;
   build)
+    echo "signing: ${signing[*]:-development profile}"
     run xcodebuild build-for-testing -project "$root/HIDE.xcodeproj" -scheme HIDE -configuration Release \
-      -destination "generic/platform=macOS" -derivedDataPath "$derived" "$@"
+      -destination "generic/platform=macOS" -derivedDataPath "$derived" ${signing[@]+"${signing[@]}"} "$@"
     app_is_universal
-    app_views_png_and_jpeg ;;
+    app_views_png_and_jpeg
+    [ ${#signing[@]} -gt 0 ] || app_has_its_entitlements ;;
   ui)
+    [ ${#signing[@]} = 0 ] || {
+      echo "the UI tests need the app signed: no Apple Development identity or «HIDE para Mac Development» profile here"
+      exit 1
+    }
     run xcodebuild test -project "$root/HIDE.xcodeproj" -scheme HIDE \
       -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$derived" "$@" ;;
-  *) sed -n 2,10p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n 2,15p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac
 echo "OK"

@@ -95,6 +95,17 @@ pub fn photo(width: usize, height: usize, format: Format) -> Option<Vec<u8>> {
     encoded(&image, format, 0.9)
 }
 
+/// The image as another file of `format`, at the same size. `None` when this Mac has no encoder
+/// for it.
+pub fn reencoded(file: &[u8], format: Format) -> Option<Vec<u8>> {
+    let data = objc2_core_foundation::CFData::from_bytes(file);
+    // SAFETY: no options dictionary.
+    let source = unsafe { CGImageSource::with_data(&data, None) }.expect("ImageIO opens it");
+    // SAFETY: no options dictionary.
+    let image = unsafe { source.image_at_index(0, None) }.expect("ImageIO decodes it");
+    encoded(&image, format, 0.9)
+}
+
 /// The image re-encoded as a JPEG by ImageIO, at the same size unless `scale` says otherwise.
 pub fn through_jpeg(file: &[u8], quality: f64, scale: f64) -> Vec<u8> {
     let data = objc2_core_foundation::CFData::from_bytes(file);

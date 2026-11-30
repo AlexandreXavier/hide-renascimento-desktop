@@ -37,5 +37,27 @@ pub(crate) fn explanation(error: HideError) -> Retained<NSString> {
         HideError::NotForYou => tr(
             "Esta mensagem não é para si: só a identidade a quem foi destinada a consegue extrair. Se criou uma identidade nova neste dispositivo, as mensagens destinadas à anterior já não podem ser extraídas.",
         ),
+        HideError::UnsupportedVersion => tr(
+            "Esta mensagem destinada foi criada por uma versão mais recente da HIDE. Atualize a app para a extrair.",
+        ),
+        HideError::IdentityUnavailable => tr(
+            "Não foi possível ler nem guardar a identidade deste dispositivo. Desbloqueie o dispositivo e tente novamente.",
+        ),
+        HideError::InvalidCode => {
+            tr("Este código não é válido. Peça à pessoa que o partilhe de novo.")
+        }
+        // The iPhone reads a QR with the camera; the Mac reads it in an image.
+        HideError::NoQrCode => tr("Não foi encontrado nenhum QR nesta imagem."),
+        HideError::QrWithoutCode => {
+            tr("Este QR não tem um código HIDE. Use o QR de «O meu código», na app ou na HIDE web.")
+        }
+        HideError::DuplicateContact => tr("Este código já está guardado como contacto."),
+        HideError::OwnCode => tr("Este é o seu próprio código."),
+        HideError::NameRequired => tr("Dê um nome a este contacto para o reconhecer mais tarde."),
+        HideError::UnknownContact => tr("Este contacto já não existe."),
+        HideError::SameCode => tr("Este já é o código deste contacto."),
+        HideError::StorageUnavailable => {
+            tr("Não foi possível ler nem guardar os contactos neste dispositivo.")
+        }
     }
 }

@@ -15,9 +15,9 @@ use objc2_foundation::{
     NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
 };
 
-use crate::sections::{self, ExtractView};
+use crate::sections::{self, ContactsView, ExtractView};
 use crate::text::tr;
-use crate::{ReceivedImage, Section};
+use crate::{ContactLink, ReceivedImage, Section};
 
 /// The accessibility identifier of the segmented control, as on the iPhone, for the UI tests.
 const SECTIONS_IDENTIFIER: &str = "seccoes";
@@ -74,7 +74,8 @@ define_class!(
         }
 
         /// Editar → Colar (⌘V) goes to the section shown, when it takes images and nothing in it
-        /// is the first responder. In Contactos, an image goes to Extrair.
+        /// is the first responder. In Contactos, an image goes to Extrair, unless «Adicionar
+        /// contacto» is open there.
         #[unsafe(method(paste:))]
         fn paste(&self, sender: Option<&AnyObject>) {
             if self.pasted_image_goes_elsewhere() {
@@ -233,6 +234,24 @@ impl MainWindowController {
         unsafe { self.showWindow(None) };
     }
 
+    /// A contact link the app was opened with: the window comes forward on Contactos, with
+    /// «Adicionar contacto» filled in from it, in place of one already open. The other sections
+    /// keep what they had.
+    pub(crate) fn open_link(&self, link: &ContactLink) {
+        self.show(Section::Contacts);
+        if let Some(contacts) = self.contacts_view() {
+            contacts.add_contact(link.text());
+        }
+        // SAFETY: a nil sender is allowed.
+        unsafe { self.showWindow(None) };
+    }
+
+    fn contacts_view(&self) -> Option<Retained<ContactsView>> {
+        self.section_view(Section::Contacts)?
+            .downcast::<ContactsView>()
+            .ok()
+    }
+
     fn section_view(&self, section: Section) -> Option<Retained<NSView>> {
         let tabs = self.ivars().tabs.get()?;
         tabs.tabViewItemAtIndex(section.index()).view(self.mtm())
@@ -247,8 +266,11 @@ impl MainWindowController {
 
     /// Whether an image pasted now goes to another section than the one shown.
     fn pasted_image_goes_elsewhere(&self) -> bool {
+        let adding_contact = self
+            .contacts_view()
+            .is_some_and(|contacts| contacts.is_adding_contact());
         self.shown()
-            .is_some_and(|shown| shown.where_a_pasted_image_goes() != shown)
+            .is_some_and(|shown| shown.where_a_pasted_image_goes(adding_contact) != shown)
     }
 
     /// The root view of the section shown, if it answers `action`.

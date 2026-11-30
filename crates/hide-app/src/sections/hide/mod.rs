@@ -1,10 +1,13 @@
-//! Ocultar: a message hidden in a cover image, for «Qualquer pessoa».
+//! Ocultar: a message hidden in a cover image, for «Qualquer pessoa» or for a contact
+//! ([`recipient`]). The first message for a contact creates the identity of this Mac, once the
+//! person has read what that means; an open message never does.
 //!
 //! The cover comes with ⌘O or «Escolher imagem…», dragged onto the section (from Finder,
 //! Fotografias or another app) or pasted with ⌘V, in any format the system opens ([`cover`]).
 //! While the message is written, ⌘V pastes words into it and an image as the cover ([`editor`]).
-//! The footer counts the message's bytes of UTF-8 against the space in the image, and «Ocultar
-//! mensagem» is there only when Ocultar can go ahead. While it hides, the message is read-only; a
+//! The footer counts the message's bytes of UTF-8 against the space in the image (less for a
+//! contact, whose envelope takes part of it), and «Ocultar mensagem» is there only when Ocultar
+//! can go ahead. While it hides, the message is read-only; a
 //! new cover stops it. The image written is shown only once the engine reopened it and got the
 //! message back.
 //!
@@ -18,11 +21,12 @@
 mod cover;
 mod editor;
 pub(crate) mod flow;
+mod recipient;
 mod result;
 
 use std::cell::RefCell;
 
-use hide_core::Hide;
+use hide_core::{Contact, Hide};
 use hide_macos::ImageIODecoder;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
@@ -39,7 +43,9 @@ use self::flow::{Blocker, CoverState, HideFlow, HideStage, Ticket};
 use super::background::{Answers, Bound};
 use super::controls::{animate, button, columns, image_box, label, pin, spinner, stack};
 use super::dragged_out::ResultImageView;
+use crate::changes::{self, Change};
 use crate::explanation::explanation;
+use crate::identity::identity;
 use crate::text::{format, number, tr};
 use crate::{Dropped, Paste, Sharing};
 
@@ -56,6 +62,10 @@ pub(crate) struct Ivars {
     cover_size: Retained<NSTextField>,
     cover_reduced: Retained<NSTextField>,
     recipient: Retained<NSPopUpButton>,
+    /// The contacts as «Para» lists them, after «Qualquer pessoa».
+    recipients: RefCell<Vec<Contact>>,
+    recipient_note: Retained<NSTextField>,
+    add_contact: Retained<NSButton>,
     text: Retained<NSTextView>,
     space: Retained<NSTextField>,
     hide_button: Retained<NSButton>,
@@ -105,6 +115,16 @@ define_class!(
         #[unsafe(method(chooseCover:))]
         fn choose_cover_clicked(&self, _sender: Option<&AnyObject>) {
             self.choose_cover();
+        }
+
+        #[unsafe(method(recipientChosen:))]
+        fn recipient_chosen_clicked(&self, _sender: Option<&AnyObject>) {
+            self.recipient_chosen();
+        }
+
+        #[unsafe(method(addContact:))]
+        fn add_contact_clicked(&self, _sender: Option<&AnyObject>) {
+            self.add_recipient();
         }
 
         #[unsafe(method(hideMessage:))]
@@ -219,6 +239,10 @@ impl HideView {
             NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), NSRect::ZERO, false);
         recipient.addItemWithTitle(&tr("Qualquer pessoa"));
         recipient.setAccessibilityLabel(Some(&tr("Para")));
+        // SAFETY: the view sets itself as the target below.
+        unsafe { recipient.setAction(Some(sel!(recipientChosen:))) };
+        let recipient_note = label(&NSString::new(), true, mtm);
+        let add_contact = button(&tr("Adicionar contacto…"), sel!(addContact:), mtm);
         let (scroll, text) = editor::message_editor();
         let space = label(&NSString::new(), true, mtm);
         let hide_button = button(&tr("Ocultar mensagem"), sel!(hideMessage:), mtm);
@@ -249,6 +273,9 @@ impl HideView {
             cover_size,
             cover_reduced,
             recipient,
+            recipients: RefCell::new(Vec::new()),
+            recipient_note,
+            add_contact,
             text,
             space,
             hide_button,
@@ -274,8 +301,11 @@ impl HideView {
         let close = button(&tr("Fechar"), sel!(closeResult:), mtm);
         // Esc closes the result, as it leaves a sheet.
         close.setKeyEquivalent(&NSString::from_str("\u{1b}"));
+        // SAFETY: the view answers the popup's action, and keeps it alive.
+        unsafe { ivars.recipient.setTarget(Some(&this)) };
         for control in [
             &choose,
+            &ivars.add_contact,
             &ivars.hide_button,
             &save,
             &ivars.copy,
@@ -308,7 +338,11 @@ impl HideView {
         image_box(&ivars.cover_image, &cover_column);
 
         let recipient_row = stack(
-            &[&label(&tr("Para"), false, mtm), &ivars.recipient],
+            &[
+                &label(&tr("Para"), false, mtm),
+                &ivars.recipient,
+                &ivars.add_contact,
+            ],
             horizontal,
             mtm,
         );
@@ -316,11 +350,7 @@ impl HideView {
         let message_column = stack(
             &[
                 &recipient_row,
-                &label(
-                    &tr("Qualquer pessoa com a imagem consegue extrair uma mensagem aberta."),
-                    true,
-                    mtm,
-                ),
+                &ivars.recipient_note,
                 &label(&tr("Mensagem"), false, mtm),
                 &scroll,
                 &ivars.space,
@@ -378,6 +408,7 @@ impl HideView {
                 view.delivered();
             }
         });
+        this.follow_contacts();
         this.start_over();
         this
     }
@@ -386,10 +417,29 @@ impl HideView {
         self.ivars().text.string().to_string().len()
     }
 
-    /// «Ocultar mensagem»: the message hidden in the cover, on a thread of its own.
+    /// «Ocultar mensagem». A message for a contact names its sender, so on a Mac with no identity
+    /// yet the person is first told that one is created.
     fn hide_message(&self) {
         let ivars = self.ivars();
+        let bytes = self.text_bytes();
+        let flow = ivars.flow.borrow();
+        if !flow.can_hide(bytes) {
+            return;
+        }
+        let addressed = flow.recipient().is_some();
+        drop(flow);
+        if addressed && identity().code() == Ok(None) {
+            self.confirm_identity(HideView::hide_now);
+        } else {
+            self.hide_now();
+        }
+    }
+
+    /// The message hidden in the cover, for the recipient chosen, on a thread of its own.
+    fn hide_now(&self) {
+        let ivars = self.ivars();
         let text = ivars.text.string().to_string();
+        let recipient = ivars.flow.borrow().recipient().cloned();
         let Some((ticket, cover)) = ivars.flow.borrow_mut().start_hiding(text.len()) else {
             return;
         };
@@ -398,8 +448,15 @@ impl HideView {
         let this = Bound::new(self);
         let hide = ivars.hide.clone();
         std::thread::spawn(move || {
-            let hidden = hide.hide(&text, &cover);
+            let hidden = match &recipient {
+                Some(contact) => hide.hide_for(&text, &cover, contact, identity()),
+                None => hide.hide(&text, &cover),
+            };
             this.on_main(ticket, move |view| {
+                // The first addressed message created the identity; Contactos shows its code.
+                if recipient.is_some() {
+                    changes::announce(Change::Identity);
+                }
                 let shown = hidden.is_ok();
                 if view.ivars().flow.borrow_mut().hidden(ticket, hidden) && shown {
                     view.show_result();
@@ -414,7 +471,7 @@ impl HideView {
         let ivars = self.ivars();
         ivars.flow.borrow_mut().start_over();
         ivars.text.setString(&NSString::new());
-        ivars.recipient.selectItemAtIndex(0);
+        self.show_recipients();
         self.update();
     }
 
@@ -455,9 +512,13 @@ impl HideView {
             NSColor::secondaryLabelColor()
         }));
 
+        ivars
+            .recipient_note
+            .setStringValue(&self.recipient_note(flow.recipient()));
         let editable = flow.message_is_editable();
         ivars.text.setEditable(editable);
         ivars.recipient.setEnabled(editable);
+        ivars.add_contact.setEnabled(editable);
         ivars.hide_button.setEnabled(flow.can_hide(bytes));
         animate(
             &ivars.hide_spinner,

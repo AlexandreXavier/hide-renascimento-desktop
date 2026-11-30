@@ -5,7 +5,7 @@
 //! answer counts only if nothing newer happened since: a new cover replaces one still opening and
 //! cancels a hide under way, and starting over cancels both.
 
-use hide_core::{CoverImage, HiddenImage, HideError};
+use hide_core::{Contact, CoverImage, HiddenImage, HideError};
 
 /// The cover image, as far as it got.
 #[derive(Debug, Default)]
@@ -52,6 +52,8 @@ pub struct HideFlow {
     generation: u64,
     cover: CoverState,
     stage: HideStage,
+    /// Whom the message is for: a contact, or anyone (`None`), as «Para» says.
+    recipient: Option<Contact>,
 }
 
 impl HideFlow {
@@ -114,9 +116,24 @@ impl HideFlow {
         true
     }
 
-    /// How many bytes of UTF-8 an open message can have in the cover, once it is open.
+    /// The contact the message is addressed to, or `None` for an open message that anyone
+    /// extracts.
+    pub fn recipient(&self) -> Option<&Contact> {
+        self.recipient.as_ref()
+    }
+
+    /// «Para»: a contact, or anyone.
+    pub fn set_recipient(&mut self, recipient: Option<Contact>) {
+        self.recipient = recipient;
+    }
+
+    /// How many bytes of UTF-8 the message can have in the cover, once it is open: fewer when it
+    /// is addressed, for its envelope takes part of the space.
     pub fn capacity(&self) -> Option<usize> {
         match &self.cover {
+            CoverState::Ready(cover) if self.recipient.is_some() => {
+                Some(cover.addressed_capacity())
+            }
             CoverState::Ready(cover) => Some(cover.open_capacity()),
             _ => None,
         }
@@ -208,9 +225,11 @@ impl HideFlow {
         }
     }
 
-    /// No cover and no result; whatever a thread is doing no longer counts.
+    /// No cover, anyone as the recipient and no result; whatever a thread is doing no longer
+    /// counts.
     pub fn start_over(&mut self) {
         self.next();
+        self.recipient = None;
         self.cover = CoverState::None;
         self.stage = HideStage::Editing;
     }

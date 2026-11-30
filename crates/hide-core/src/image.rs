@@ -89,7 +89,8 @@ pub(crate) fn pixels(file: &[u8], decoder: &dyn ImageDecoder) -> Result<PixelIma
 }
 
 /// The pixels of a cover image, in any format the system opens, and its size as seen. A large
-/// photo comes back already smaller than it is stored, never below `longest_side`.
+/// photo comes back already smaller than it is stored, never below `longest_side`. An image
+/// whose QR is read comes in the same way, at its own size.
 pub(crate) fn cover(
     file: &[u8],
     decoder: &dyn ImageDecoder,

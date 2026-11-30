@@ -11,6 +11,9 @@ hide-core.workspace = true
 objc2-core-foundation.workspace = true
 objc2-core-graphics.workspace = true
 objc2-image-io.workspace = true
+objc2-security.workspace = true
+# The folder of the contacts: the app group's container or the app's own.
+objc2-foundation.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
@@ -18,6 +21,7 @@ serde_json.workspace = true
 objc2-image-io = { workspace = true, features = ["CGImageDestination"] }
 miniz_oxide.workspace = true
 crc32fast.workspace = true
+rqrr.workspace = true
 
 [lints]
 workspace = true

@@ -5,7 +5,9 @@ import XCTest
 /// dropped on the Dock icon and dragged from Finder. «Abrir com» and the Dock reach the app as the
 /// same event, the one NSWorkspace sends here when it opens a file with the built HIDE.app. That
 /// way Launch Services only hands HIDE the PNG and JPEG it declares; an image of another type is
-/// explained when it is dragged or pasted.
+/// explained when it is dragged or pasted. A closed HIDE is opened with the file by XCTest, which
+/// keeps the test's environment: the runner is sandboxed, and the system drops the environment of
+/// what it opens.
 ///
 /// The clipboard is put back as it was after each test (UITestSupport.swift).
 @MainActor
@@ -100,21 +102,23 @@ final class ReceiveUITests: XCTestCase {
         XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
         XCTAssertTrue(app.sections.radioButtons["Ocultar"].isChosen)
 
-        try await Self.openWithHIDE(Self.fixtures.appendingPathComponent("aberta.png"))
+        try await Self.openWithHIDE(Self.fixtures.appendingPathComponent("aberta.png"), running: app)
         XCTAssertEqual(app.extractedMessage(), Self.openMessage)
         XCTAssertTrue(app.sections.radioButtons["Extrair"].isChosen)
     }
 
-    func testAnImageOpenedWithHIDEWhileItIsClosedOpensInExtrair() async throws {
-        let app = XCUIApplication()
+    func testAnImageOpenedWithHIDEWhileItIsClosedOpensInExtrair() throws {
+        guard #available(macOS 13.3, *) else {
+            throw XCTSkip("XCTest opens an app with a file from macOS 13.3 on")
+        }
+        let app = XCUIApplication.hide()
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "HIDE is closed")
-        try await Self.openWithHIDE(Self.fixtures.appendingPathComponent("aberta-recomprimida.jpg"))
+        app.open(Self.fixtures.appendingPathComponent("aberta-recomprimida.jpg"))
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "HIDE opened")
         XCTAssertTrue(app.sections.waitForExistence(timeout: 10))
         XCTAssertEqual(app.extractedMessage(), "Sobrevive ao JPEG — ação 🌿")
-        // By position: launched by the system, HIDE speaks the Mac's language.
-        XCTAssertTrue(app.sections.radioButtons.element(boundBy: 1).isChosen, "Extrair is shown")
+        XCTAssertTrue(app.sections.radioButtons["Extrair"].isChosen)
         app.terminate()
     }
 
@@ -130,7 +134,7 @@ final class ReceiveUITests: XCTestCase {
         editor.click()
         editor.typeText("Ainda por ocultar")
 
-        try await Self.openWithHIDE(Self.fixtures.appendingPathComponent("aberta.png"))
+        try await Self.openWithHIDE(Self.fixtures.appendingPathComponent("aberta.png"), running: app)
         XCTAssertEqual(app.extractedMessage(), Self.openMessage)
         try putOnClipboard([(.png, Self.data("sem-mensagem.png"))])
         app.typeKey("v", modifierFlags: .command)
@@ -198,11 +202,14 @@ final class ReceiveUITests: XCTestCase {
         return products.appendingPathComponent("HIDE.app")
     }
 
-    /// What «Abrir com → HIDE» and dropping on the Dock icon do: open the file with HIDE. HIDE
-    /// opens in Portuguese if it was closed.
-    private static func openWithHIDE(_ file: URL) async throws {
+    /// What «Abrir com → HIDE» and dropping on the Dock icon do: open the file with HIDE, here
+    /// the instance `running`. Only with it open: a HIDE the system started for the file would
+    /// not have the UI tests' contacts and identity, and would read the person's.
+    private static func openWithHIDE(_ file: URL, running app: XCUIApplication) async throws {
+        guard app.state != .notRunning else {
+            return XCTFail("HIDE is closed: opening the file would start it with the person's own data")
+        }
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.arguments = ["-AppleLanguages", "(pt-PT)", "-AppleLocale", "pt_PT"]
         configuration.activates = true
         _ = try await NSWorkspace.shared.open(
             [file], withApplicationAt: builtApp, configuration: configuration)

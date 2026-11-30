@@ -2,14 +2,57 @@ import AppKit
 import XCTest
 
 extension XCUIApplication {
-    /// HIDE launched in a language of the app: "pt-PT", "en" or "es".
+    /// The contacts file of the UI tests that do not keep contacts: never written, so they never
+    /// read the person's `contactos.json`.
+    nonisolated static let noContacts = "ui-test-sem-contactos"
+    /// The Keychain item of the UI tests that do not keep an identity: never created, so they
+    /// never read the person's identity, and an addressed message is not for them.
+    nonisolated static let noIdentity = "ui-test-sem-identidade"
+
+    /// HIDE launched in a language of the app: "pt-PT", "en" or "es", with `environment` added
+    /// to its environment. Its contacts are those of `noContacts` and its identity that of
+    /// `noIdentity` unless `environment` names others.
     @MainActor
-    static func hide(in language: String = "pt-PT") -> XCUIApplication {
+    static func hide(in language: String = "pt-PT", environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         let locale = ["pt-PT": "pt_PT", "en": "en_GB", "es": "es_ES"][language] ?? language
         app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.launchEnvironment["HIDE_UI_TEST_CONTACTS"] = noContacts
+        app.launchEnvironment["HIDE_UI_TEST_IDENTITY"] = noIdentity
+        app.launchEnvironment.merge(environment) { _, new in new }
         app.launch()
         return app
+    }
+
+    /// HIDE launched with a Keychain item of the test's own for the identity, `ui-test-…`, so the
+    /// person's identity is never created nor removed (a Debug build only); with `forget`, the app
+    /// removes that item as it starts. With `contacts`, the same for the contacts: a file of the
+    /// test's own, `<contacts>.json` beside `contactos.json`.
+    @MainActor
+    static func hide(identity account: String, contacts: String? = nil, forget: Bool = false) -> XCUIApplication {
+        var environment = ["HIDE_UI_TEST_IDENTITY": account]
+        if forget { environment["HIDE_UI_TEST_FORGET_IDENTITY"] = "1" }
+        if let contacts {
+            environment["HIDE_UI_TEST_CONTACTS"] = contacts
+            if forget { environment["HIDE_UI_TEST_FORGET_CONTACTS"] = "1" }
+        }
+        return hide(environment: environment)
+    }
+
+    /// Delivers `link` to this running instance as a universal link arrives: the test runner is
+    /// sandboxed, and the system opens no https link with an app for it, nor can a test have a
+    /// click on one reach this build. A Debug build launched with `HIDE_UI_TEST_UNIVERSAL_LINKS=1`
+    /// takes it from a distributed notification named for its UI test identity, which no other
+    /// instance listens to, and hands it to its delegate as a browsing activity. Nothing is
+    /// launched.
+    @MainActor
+    func receiveUniversalLink(_ link: String) throws {
+        XCTAssertEqual(launchEnvironment["HIDE_UI_TEST_UNIVERSAL_LINKS"], "1", "this instance takes no links")
+        XCTAssertNotEqual(state, .notRunning, "HIDE is closed")
+        let identity = try XCTUnwrap(launchEnvironment["HIDE_UI_TEST_IDENTITY"])
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("uk.hideapp.hide.universal-link.\(identity)"), object: link, userInfo: nil,
+            deliverImmediately: true)
     }
 
     /// The segmented control of the toolbar that chooses the section.
@@ -18,10 +61,15 @@ extension XCUIApplication {
         radioGroups["seccoes"]
     }
 
-    /// Chooses `file` with Ficheiro → Abrir… (⌘O): in the open panel, ⌘⇧G takes the path.
+    /// Chooses `file` with Ficheiro → Abrir… (⌘O), or the button given: in the open panel, ⌘⇧G
+    /// takes the path.
     @MainActor
-    func choose(file: URL) {
-        typeKey("o", modifierFlags: .command)
+    func choose(file: URL, with button: XCUIElement? = nil) {
+        if let button {
+            button.click()
+        } else {
+            typeKey("o", modifierFlags: .command)
+        }
         let panel = sheets.firstMatch.exists ? sheets.firstMatch : dialogs.firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "the open panel appears")
         typeKey("g", modifierFlags: [.command, .shift])

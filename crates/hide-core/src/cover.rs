@@ -3,7 +3,7 @@
 //! message survives the first and not the second.
 
 use crate::image::{self, ImageDecoder, PixelImage, Size};
-use crate::{HideError, dct};
+use crate::{HideError, dct, sealed};
 
 const MAX_SIDE: usize = 1280;
 /// The longest side a cover is decoded at before the exact reduction: twice what it ends up with.
@@ -46,6 +46,12 @@ impl CoverImage {
     /// How many bytes of UTF-8 an open message can have in this image.
     pub fn open_capacity(&self) -> usize {
         dct::capacity(self.size.width, self.size.height)
+    }
+
+    /// How many bytes of UTF-8 an addressed message can have: fewer, because its envelope and the
+    /// padding that hides its length take part of the space.
+    pub fn addressed_capacity(&self) -> usize {
+        sealed::longest_message(self.open_capacity())
     }
 }
 

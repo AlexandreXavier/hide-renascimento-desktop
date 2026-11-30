@@ -36,10 +36,12 @@ impl Section {
     }
 
     /// The section an image pasted with ⌘V goes to while this one is shown: Ocultar takes it as
-    /// the cover, and Extrair extracts it, also for Contactos, which takes no image.
-    pub fn where_a_pasted_image_goes(self) -> Section {
+    /// the cover, and Extrair extracts it, also for Contactos, which takes no image. While
+    /// `adding_contact`, though, «Adicionar contacto» is open in Contactos and reads its QR.
+    pub fn where_a_pasted_image_goes(self, adding_contact: bool) -> Section {
         match self {
             Section::Hide => Section::Hide,
+            Section::Contacts if adding_contact => Section::Contacts,
             Section::Extract | Section::Contacts => Section::Extract,
         }
     }
