@@ -54,6 +54,14 @@ app_is_universal() {
   [ "$version" = "12.0" ] && [ "$id" = "uk.hideapp.hide" ]
 }
 
+# The first version of the Mac is 1.0 (ADR-0002); the build number is set by scripts/release.sh.
+app_is_version_1_0() {
+  local version
+  version=$(plutil -extract CFBundleShortVersionString raw "$derived/Build/Products/Release/HIDE.app/Contents/Info.plist")
+  echo "version: $version"
+  [ "$version" = "1.0" ]
+}
+
 # «Abrir com» and the Dock: the app views PNG and JPEG, and never takes them over as their default app.
 app_views_png_and_jpeg() {
   local plist="$derived/Build/Products/Release/HIDE.app/Contents/Info.plist"
@@ -131,6 +139,7 @@ case "$target" in
     run xcodebuild build-for-testing -project "$root/HIDE.xcodeproj" -scheme HIDE -configuration Release \
       -destination "generic/platform=macOS" -derivedDataPath "$derived" ${signing[@]+"${signing[@]}"} "$@"
     app_is_universal
+    app_is_version_1_0
     app_views_png_and_jpeg
     app_speaks_its_languages
     [ ${#signing[@]} -gt 0 ] || app_has_its_entitlements ;;

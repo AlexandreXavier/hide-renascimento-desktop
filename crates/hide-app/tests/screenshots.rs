@@ -103,6 +103,19 @@ fn a_capture_of_any_size_is_composed_into_2880_by_1800() {
     }
 }
 
+/// App Store Connect takes screenshots without transparency.
+#[test]
+fn the_image_has_no_alpha_channel() {
+    let composer = Composer::new("alpha");
+    let out = composer.compose(&composer.capture("window.png", 1440, 900), "out.png");
+    let output = run(Command::new("sips").args(["-g", "hasAlpha"]).arg(&out));
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("hasAlpha: no"),
+        "{}",
+        report(&output)
+    );
+}
+
 #[test]
 fn composing_the_same_capture_again_gives_the_same_image() {
     let composer = Composer::new("repeat");

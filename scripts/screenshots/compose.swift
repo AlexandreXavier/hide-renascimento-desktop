@@ -1,5 +1,5 @@
 // Composes a Mac App Store screenshot: a capture of HIDE's window on a canvas of exactly
-// 2880 × 1800 pixels, the size the Mac App Store takes for a Retina Mac (16:10).
+// 2880 × 1800 pixels, the size the Mac App Store takes for a Retina Mac (16:10), with no alpha channel.
 //
 //   swiftc -O -o compose scripts/screenshots/compose.swift
 //   compose WINDOW.png OUT.png
@@ -33,7 +33,7 @@ guard let source = CGImageSourceCreateWithURL(input as CFURL, nil),
 let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
 guard let context = CGContext(
     data: nil, width: Int(canvas.width), height: Int(canvas.height), bitsPerComponent: 8, bytesPerRow: 0,
-    space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    space: srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
 ) else { fail("no canvas") }
 context.interpolationQuality = .high
 

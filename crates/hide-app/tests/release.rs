@@ -264,7 +264,8 @@ fn only_a_dry_run_is_asked_for_by_a_flag() {
 #[test]
 fn a_tree_that_differs_from_origin_main_is_refused() {
     // A change not committed, and a commit not pushed.
-    let changes: [(&str, fn(&Path)); 2] = [
+    type Change = fn(&Path);
+    let changes: [(&str, Change); 2] = [
         ("an edit", |work| {
             fs::write(work.join("HIDE.xcodeproj/project.pbxproj"), "edited").unwrap()
         }),
