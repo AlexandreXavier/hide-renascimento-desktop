@@ -375,6 +375,30 @@
         }
       }
     },
+    "Ajuda da HIDE" : {
+      "comment" : "Help menu of HIDE para Mac: opens the support page in the browser",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HIDE Help"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda de HIDE"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajuda da HIDE"
+          }
+        }
+      }
+    },
     "Apagar" : {
       "localizations" : {
         "en" : {
@@ -1031,6 +1055,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escreva a mensagem a ocultar. Cabem %@ bytes nesta imagem."
+          }
+        }
+      }
+    },
+    "Esta app inclui código de terceiros, com estas licenças:" : {
+      "comment" : "About HIDE on the Mac: above the notices of the third-party code",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app includes third-party code, under these licences:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app incluye código de terceros, con estas licencias:"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app inclui código de terceiros, com estas licenças:"
           }
         }
       }
