@@ -1,7 +1,9 @@
 //! The texts of the window, from the string catalog compiled into the app bundle.
 
 use objc2::rc::Retained;
-use objc2_foundation::{NSBundle, NSNumber, NSNumberFormatter, NSNumberFormatterStyle, NSString};
+use objc2_foundation::{
+    NSBundle, NSLocale, NSNumber, NSNumberFormatter, NSNumberFormatterStyle, NSString,
+};
 
 /// The text of `key` in the language of the app, like `NSLocalizedString(key, nil)`.
 ///
@@ -50,8 +52,35 @@ pub(crate) fn format(template: &NSString, values: &[Retained<NSString>]) -> Reta
 
 /// `number` written as the language of the app writes numbers, with its grouping.
 pub(crate) fn number(number: usize) -> Retained<NSString> {
-    NSNumberFormatter::localizedStringFromNumber_numberStyle(
-        &NSNumber::new_usize(number),
-        NSNumberFormatterStyle::DecimalStyle,
-    )
+    let formatter = NSNumberFormatter::new();
+    formatter.setNumberStyle(NSNumberFormatterStyle::DecimalStyle);
+    formatter.setLocale(Some(&number_locale()));
+    formatter
+        .stringFromNumber(&NSNumber::new_usize(number))
+        .unwrap_or_else(|| NSString::from_str(&number.to_string()))
+}
+
+/// The locale numbers are written in. On a Mac that speaks the language of the app it is the
+/// Mac's own, with the person's region and settings: Mexico's Spanish groups four digits, Spain's
+/// does not. On a Mac in another language, where the app is in English or in a language further
+/// down the person's list, it is that of the app's language: the current locale keeps the Mac's
+/// region, and would write English with French grouping.
+fn number_locale() -> Retained<NSLocale> {
+    let app = NSBundle::mainBundle()
+        .preferredLocalizations()
+        .firstObject();
+    let mac = NSLocale::preferredLanguages().firstObject();
+    match (app, mac) {
+        (Some(app), Some(mac)) if language(&app) != language(&mac) => {
+            NSLocale::localeWithLocaleIdentifier(&app)
+        }
+        _ => NSLocale::currentLocale(),
+    }
+}
+
+/// The language of an identifier such as «pt-PT» or «es-419», without its region.
+fn language(identifier: &NSString) -> String {
+    let identifier = identifier.to_string();
+    let language = identifier.split(['-', '_']).next();
+    language.unwrap_or_default().to_owned()
 }

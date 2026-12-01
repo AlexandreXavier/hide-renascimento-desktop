@@ -3,7 +3,8 @@
 <!-- What the generated Info.plist cannot say. The rest comes from the INFOPLIST_KEY_ build settings.
 
      HIDE is a viewer of PNG and JPEG, so «Abrir com» offers it and the Dock icon takes them; the
-     image goes to Extrair. Alternate: HIDE never becomes the default app for these images. -->
+     image goes to Extrair. Alternate: HIDE never becomes the default app for these images.
+     HIDE/InfoPlist.xcstrings translates the type's name, under the name itself. -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleDocumentTypes</key>
