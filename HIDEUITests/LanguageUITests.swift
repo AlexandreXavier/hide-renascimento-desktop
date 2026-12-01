@@ -33,7 +33,7 @@ final class LanguageUITests: XCTestCase {
                 "File": ["Open…", "Close", "Save…"],
                 "Edit": ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All"],
                 "Window": ["Minimize", "Zoom", "Hide", "Reveal", "Contacts", "Bring All to Front"],
-                "Help": [],
+                "Help": ["HIDE Help"],
             ],
             systemMenuItems: ["Edit": ["Start Dictation…", "Emoji & Symbols"]],
             panel: ["Open", "Cancel"], version: "Version ",
@@ -41,7 +41,8 @@ final class LanguageUITests: XCTestCase {
             message: "Message", cover: "1,280 × 960 px", hide: "Hide message", save: "Save…",
             noMessage: "No message was found in this image.",
             addContact: "Add contact",
-            invalidCode: "This code is not valid. Ask the person to share it again."
+            invalidCode: "This code is not valid. Ask the person to share it again.",
+            thirdParty: "This app includes third-party code, under these licences:"
         ), on: "fr")
     }
 
@@ -54,7 +55,7 @@ final class LanguageUITests: XCTestCase {
                 "Archivo": ["Abrir…", "Cerrar", "Guardar…"],
                 "Edición": ["Deshacer", "Rehacer", "Cortar", "Copiar", "Pegar", "Seleccionar todo"],
                 "Ventana": ["Minimizar", "Zoom", "Ocultar", "Extraer", "Contactos", "Traer todo al frente"],
-                "Ayuda": [],
+                "Ayuda": ["Ayuda de HIDE"],
             ],
             systemMenuItems: ["Edición": ["Iniciar dictado…", "Emojis y símbolos"]],
             panel: ["Abrir", "Cancelar"], version: "Versión ",
@@ -62,7 +63,8 @@ final class LanguageUITests: XCTestCase {
             message: "Mensaje", cover: "1280 × 960 px", hide: "Ocultar mensaje", save: "Guardar…",
             noMessage: "No se ha encontrado ningún mensaje en esta imagen.",
             addContact: "Añadir contacto",
-            invalidCode: "Este código no es válido. Pide a la persona que lo comparta de nuevo."
+            invalidCode: "Este código no es válido. Pide a la persona que lo comparta de nuevo.",
+            thirdParty: "Esta app incluye código de terceros, con estas licencias:"
         ), on: "es")
     }
 
@@ -133,7 +135,7 @@ final class LanguageUITests: XCTestCase {
         let panel: [String]
         /// How the «About» panel writes the version, which AppKit titles.
         let version: String
-        let empty, message, cover, hide, save, noMessage, addContact, invalidCode: String
+        let empty, message, cover, hide, save, noMessage, addContact, invalidCode, thirdParty: String
     }
 
     /// HIDE on a Mac in `language` reads as `words` say, and no section or menu shows a text of
@@ -209,6 +211,8 @@ final class LanguageUITests: XCTestCase {
         app.menuBars.menuItems[words.menus["HIDE"]![0]].click()
         let version = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", words.version)).firstMatch
         XCTAssertTrue(version.waitForExistence(timeout: 10), "«About» writes the version in the language of the app")
+        let credits = app.textViews.matching(NSPredicate(format: "value BEGINSWITH %@", words.thirdParty)).firstMatch
+        XCTAssertTrue(credits.exists, "«About» introduces the notices in the language of the app")
         app.terminate()
     }
 

@@ -5,16 +5,16 @@ use std::ptr::NonNull;
 
 use block2::DynBlock;
 use objc2::rc::Retained;
-use objc2::runtime::ProtocolObject;
+use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, available, define_class, msg_send};
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
 use objc2_foundation::{
     NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL, NSUserActivity,
 };
 
-use crate::menu;
 use crate::window::MainWindowController;
 use crate::{ContactLink, Dropped, ReceivedImage, Sharing};
+use crate::{about, help, menu};
 
 #[derive(Default)]
 pub(crate) struct Ivars {
@@ -27,6 +27,21 @@ define_class!(
     #[name = "HIDEAppDelegate"]
     #[ivars = Ivars]
     pub(crate) struct AppDelegate;
+
+    /// The actions of the menu bar that belong to no window, which end the responder chain here.
+    impl AppDelegate {
+        /// HIDE → Acerca da HIDE.
+        #[unsafe(method(showAbout:))]
+        fn show_about(&self, _sender: Option<&AnyObject>) {
+            about::show(self.mtm());
+        }
+
+        /// Ajuda → Ajuda da HIDE.
+        #[unsafe(method(openSupportPage:))]
+        fn open_support_page(&self, _sender: Option<&AnyObject>) {
+            help::open_support_page();
+        }
+    }
 
     unsafe impl NSObjectProtocol for AppDelegate {}
 

@@ -1,7 +1,8 @@
 #!/bin/bash
 # The tests of HIDE para Mac, with the full log in a file and only the verdict on screen.
 #
-#   scripts/test.sh core          cargo fmt, clippy -D warnings and cargo test; hide-core has nothing from Apple
+#   scripts/test.sh core          cargo fmt, clippy -D warnings and cargo test; hide-core has nothing from Apple,
+#                                 and «Acerca da HIDE» has the notices of what ships (scripts/notices.sh)
 #   scripts/test.sh build [ARGS]  the universal app (arm64 + x86_64, Release) and the UI tests compile
 #   scripts/test.sh ui    [ARGS]  the UI tests on this Mac (the first run asks for permission to control the app)
 #
@@ -121,6 +122,7 @@ echo "log: $log"
 case "$target" in
   core)
     run cargo fmt --all --check
+    "$root/scripts/notices.sh" --check
     run cargo clippy --workspace --all-targets --locked -- -D warnings
     run cargo test --workspace --locked
     core_is_portable ;;
@@ -139,6 +141,6 @@ case "$target" in
     }
     run xcodebuild test -project "$root/HIDE.xcodeproj" -scheme HIDE \
       -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$derived" "$@" ;;
-  *) sed -n 2,15p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n 2,16p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac
 echo "OK"

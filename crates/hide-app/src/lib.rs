@@ -2,6 +2,8 @@
 //!
 //! - `app`: the delegate and `hide_main`, the entry point of the Xcode wrapper (HIDE/main.m).
 //! - `menu`: the menu bar.
+//! - `about`: «Acerca da HIDE», with the notices of the third-party code in the app.
+//! - `help`: Ajuda, the support page the system opens in the browser.
 //! - `window`: the one window, with the sections in the toolbar.
 //! - `sections`: one module per section, each giving the root view of its section; Ocultar's steps
 //!   are its `HideFlow`.
@@ -17,11 +19,13 @@
 //!
 //! AppKit runs only on the main thread; `MainThreadMarker` makes the compiler hold to that.
 
+mod about;
 mod app;
 mod changes;
 mod contacts;
 mod explanation;
 mod files;
+mod help;
 mod identity;
 mod links;
 mod menu;

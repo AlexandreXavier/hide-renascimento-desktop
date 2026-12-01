@@ -1,7 +1,8 @@
 //! The menu bar: the app menu, Ficheiro, Editar, Janela and Ajuda.
 //!
 //! The items have no target: AppKit sends each action along the responder chain, so the text
-//! fields get the Editar commands and the window controller gets `selectSection:`.
+//! fields get the Editar commands, the window controller gets `selectSection:` and the
+//! application's delegate gets `showAbout:` and `openSupportPage:`.
 
 use objc2::rc::Retained;
 use objc2::runtime::Sel;
@@ -16,7 +17,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let app = NSApplication::sharedApplication(mtm);
     let services = NSMenu::new(mtm);
     let window = window_menu(mtm);
-    let help = NSMenu::initWithTitle(NSMenu::alloc(mtm), &tr("Ajuda"));
+    let help = help_menu(mtm);
 
     let bar = NSMenu::new(mtm);
     for menu in [
@@ -39,12 +40,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
 fn app_menu(mtm: MainThreadMarker, services: &NSMenu) -> Retained<NSMenu> {
     // macOS shows the app's name as this menu's title.
     let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), ns_string!("HIDE"));
-    menu.addItem(&item(
-        mtm,
-        &tr("Acerca da HIDE"),
-        sel!(orderFrontStandardAboutPanel:),
-        "",
-    ));
+    menu.addItem(&item(mtm, &tr("Acerca da HIDE"), sel!(showAbout:), ""));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     let services_item = NSMenuItem::new(mtm);
     services_item.setTitle(&tr("Serviços"));
@@ -115,6 +111,18 @@ fn window_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
         &tr("Trazer tudo para a frente"),
         sel!(arrangeInFront:),
         "",
+    ));
+    menu
+}
+
+fn help_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
+    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &tr("Ajuda"));
+    // ⌘?, the shortcut of a Mac app's help.
+    menu.addItem(&item(
+        mtm,
+        &tr("Ajuda da HIDE"),
+        sel!(openSupportPage:),
+        "?",
     ));
     menu
 }
