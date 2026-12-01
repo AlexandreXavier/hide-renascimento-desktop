@@ -175,6 +175,70 @@ fn the_notices_name_the_third_party_code_that_comes_inside_other_code() {
 }
 
 #[test]
+fn the_notices_carry_the_licences_of_the_unicode_data_in_the_app() {
+    let notices = committed_notices();
+    // The tables of regex-syntax.
+    assert!(notices.contains("Copyright \u{a9} 1991-2018 Unicode, Inc. All rights reserved."));
+    // The tables of the standard library's `core`.
+    assert!(notices.contains("Copyright \u{a9} 1991-2024 Unicode, Inc."));
+}
+
+#[test]
+fn no_licence_in_the_notices_is_left_to_fill_in() {
+    let notices = committed_notices();
+    for blank in ["<year>", "<copyright holders>", "<owner>"] {
+        assert!(!notices.contains(blank), "{blank}");
+    }
+    // What the objc2 project, whose crates carry no licence file, says of their licences.
+    assert!(notices.contains("trio-licensed under the [Zlib], [Apache-2.0] or [MIT]"));
+}
+
+#[test]
+fn the_unicode_licence_is_accepted_for_regex_syntax_alone() {
+    if !cargo_about_is_installed() {
+        return;
+    }
+    let workspace = Workspace::copy();
+    // unicode-ident brings Unicode data too, under a licence nobody accepted for the app.
+    workspace.add_dependency("hide-core", "unicode-ident = \"1\"");
+
+    let output = workspace.script().output().unwrap();
+
+    let said = report(&output);
+    assert!(!output.status.success(), "{said}");
+    assert!(
+        said.contains("failed to satisfy license requirements"),
+        "{said}"
+    );
+    assert!(said.contains("unicode-ident"), "{said}");
+}
+
+#[test]
+fn the_notices_are_not_written_when_another_crate_carries_no_licence_text() {
+    if !cargo_about_is_installed() {
+        return;
+    }
+    let workspace = Workspace::copy();
+    // As if block2, which carries no licence file, were not of the objc2 project.
+    let script = workspace.read("scripts/notices.sh");
+    let narrowed = script.replace("(block2|dispatch2|", "(dispatch2|");
+    assert_ne!(narrowed, script);
+    workspace.write("scripts/notices.sh", &narrowed);
+    workspace.write("crates/hide-app/notices.txt", "as they were\n");
+
+    let output = workspace.script().output().unwrap();
+
+    let said = report(&output);
+    assert!(!output.status.success(), "{said}");
+    assert!(said.contains("no licence text"), "{said}");
+    assert!(said.contains("block2 "), "{said}");
+    assert_eq!(
+        workspace.read("crates/hide-app/notices.txt"),
+        "as they were\n"
+    );
+}
+
+#[test]
 fn the_notices_are_not_written_when_a_dependency_brings_another_licence() {
     if !cargo_about_is_installed() {
         return;

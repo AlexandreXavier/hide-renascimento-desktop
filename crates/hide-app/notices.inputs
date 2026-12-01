@@ -1,10 +1,10 @@
 # Written by scripts/notices.sh: what notices.txt was written from, and its SHA-256.
 cargo-about 0.9.3
 rust 1.99.1
-edd7dc857a859c785b26711618fca8ac1a7071e49e92fc3b3183b4cdf46a3971  about.toml
-848ee066ddac4632735f1a982618f104bb3b1bdd4ebe9bff64418f89b846a8af  scripts/notices.sh
-9b090fcc26e2e6ed8aedf4bc05695325a5aac50941bbbea095d84300dd4548f8  scripts/notices.hbs
-c0ad4e83fb53d1d9ff2ef7303408052d9fc0c2e6e807e5914bd9c4b54c0ac187  crates/hide-app/notices.txt
+66b8a4c2d9c4f3426d536b4e3a951f1ca952158c55d5faea370d9cd63403014f  about.toml
+5c53b5f08deeae4bfa3ff4a27dcca6ae443d96675f0c02412202e1b7a2ad9c9c  scripts/notices.sh
+7f90af541b4bbe5fb7213458959a2b9e00ea55c4e632d8a560a2dbcfacce5542  scripts/notices.hbs
+ea53427baeaa5c4799b5c0cf1c41177e9c28b6460e425c8fcc7fa77a2ecf5899  crates/hide-app/notices.txt
 adler2 v2.0.1
 aho-corasick v1.1.5
 bitflags v2.13.2

@@ -78,6 +78,31 @@ record() {
   echo "$2"
 }
 
+# The crates of the objc2 project carry no licence file, so cargo-about gives them the MIT text with
+# the names left to fill in. Their repository states no copyright line either (the template quotes
+# its LICENSE.md), so that line is left out, for them alone: any other crate whose text is left to
+# fill in fails the notices. Reads cargo-about's output and writes it without the line.
+fill_in() {
+  awk '
+    /^==============================$/ { header = 1; title = 1; others = ""; print; next }
+    /^------------------------------$/ { header = 0 }
+    header && !/^=/ && !/^ / && !/^$/ {
+      if (title) title = 0
+      else if ($0 !~ /^(block2|dispatch2|objc2(-[a-z0-9-]+)?) [0-9]/) others = others " " $0 ";"
+    }
+    $0 == "Copyright (c) <year> <copyright holders>" {
+      if (others != "") {
+        print "error: no licence text for a crate outside the objc2 project:" others > "/dev/stderr"
+        exit 1
+      }
+      skip = 1
+      next
+    }
+    skip { skip = 0; if ($0 == "") next }
+    { print }
+  '
+}
+
 # Writes the notices into $1, a file. $2 is a folder to work in, $3 the crates in the app.
 write() {
   local into=$1 work=$2 crates=$3
@@ -118,7 +143,9 @@ write() {
       || fail "cargo-about left ${name} ${version#v} out of the notices"
   done <<< "$crates"
 
-  tr -d '\r' < "$work/rendered" | sed "s/@RUST_VERSION@/$(rust_version)/" > "$into"
+  tr -d '\r' < "$work/rendered" | fill_in | sed "s/@RUST_VERSION@/$(rust_version)/" > "$into"
+  ! grep -qE '<(year|copyright holders?|owner)>' "$into" \
+    || fail "a licence in the notices is left to fill in"
 }
 
 case "$#:${1:-}" in
