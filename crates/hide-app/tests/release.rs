@@ -8,7 +8,6 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn repository() -> PathBuf {
@@ -44,22 +43,14 @@ fn write_executable(path: &Path, contents: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// A Mach-O with both architectures, the stand-in for HIDE's binary in the fake archive.
-fn universal_binary() -> &'static Path {
-    static BINARY: OnceLock<PathBuf> = OnceLock::new();
-    BINARY.get_or_init(|| {
-        let folder =
-            std::env::temp_dir().join(format!("hide-release-binary-{}", std::process::id()));
-        fs::create_dir_all(&folder).unwrap();
-        let source = folder.join("main.c");
-        fs::write(&source, "int main(void) { return 0; }\n").unwrap();
-        let binary = folder.join("HIDE");
-        run(Command::new("cc")
-            .args(["-arch", "arm64", "-arch", "x86_64", "-o"])
-            .arg(&binary)
-            .arg(&source));
-        binary
-    })
+/// A Mach-O with both architectures at `binary`, the stand-in for HIDE's in the fake archive.
+fn universal_binary(binary: &Path) {
+    let source = binary.with_extension("c");
+    fs::write(&source, "int main(void) { return 0; }\n").unwrap();
+    run(Command::new("cc")
+        .args(["-arch", "arm64", "-arch", "x86_64", "-o"])
+        .arg(binary)
+        .arg(&source));
 }
 
 /// The fake `asc`: the builds of the Mac and, apart, those of the iPhone, whose numbers are higher.
@@ -121,6 +112,8 @@ impl Sandbox {
             COUNT.fetch_add(1, Ordering::Relaxed)
         ));
         let _ = fs::remove_dir_all(&base);
+        // Removed when dropped, also if the setup below fails.
+        let sandbox = Sandbox { base: base.clone() };
         let origin = base.join("origin.git");
         let work = base.join("work");
         fs::create_dir_all(&work).unwrap();
@@ -161,7 +154,8 @@ impl Sandbox {
             "#!/bin/bash\necho \"$@\" >> \"$FAKE_LOG/security.log\"\n",
         );
         fs::create_dir_all(base.join("log")).unwrap();
-        Sandbox { base }
+        universal_binary(&base.join("HIDE"));
+        sandbox
     }
 
     fn work(&self) -> PathBuf {
@@ -185,7 +179,7 @@ impl Sandbox {
             .env("SECURITY", self.base.join("bin/security"))
             .env("RELEASE_DIR", self.base.join("out"))
             .env("FAKE_LOG", self.base.join("log"))
-            .env("FAKE_BINARY", universal_binary());
+            .env("FAKE_BINARY", self.base.join("HIDE"));
         command
     }
 
