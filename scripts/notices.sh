@@ -83,7 +83,7 @@ write() {
   local into=$1 work=$2 crates=$3
   local about name version number=0 shim="$2/shipped"
   has_cargo_about \
-    || fail "the notices are written with cargo-about ${about_version}: cargo install --locked cargo-about@${about_version}"
+    || fail "the notices are written with cargo-about ${about_version}: cargo install --locked --features cli cargo-about@${about_version}"
   about=$(cargo_about)
 
   # The sources of both architectures, so that cargo-about can run offline.
