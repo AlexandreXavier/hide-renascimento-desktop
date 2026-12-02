@@ -222,3 +222,34 @@ fn no_text_of_the_interface_uses_a_word_the_glossary_avoids() {
         found.join("\n")
     );
 }
+
+/// The words of the Mac App Store page, in English and in Spanish, are the glossary's too: the
+/// name, the subtitle, the keywords, the promotional text and the description (Portuguese has
+/// none yet).
+#[test]
+fn the_texts_of_the_store_page_use_no_word_the_glossary_avoids() {
+    let avoided = avoided();
+    let listing = repository_file("docs/app-store-listing.md");
+    let mut found = Vec::new();
+    for (heading, language) in [("English (U.K.)", "en"), ("Español (España)", "es")] {
+        let section: Vec<&str> = listing
+            .lines()
+            .skip_while(|line| *line != format!("## {heading}"))
+            .skip(1)
+            .take_while(|line| !line.starts_with("## "))
+            .collect();
+        assert!(
+            section.len() > 20,
+            "{heading}: the texts of the page are missing"
+        );
+        // Keywords are words of their own, split at commas by `words`.
+        for term in avoided_in(&section.join("\n"), language, &avoided) {
+            found.push(format!("{heading}: {term:?}"));
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "words the glossary avoids in the store page:\n{}",
+        found.join("\n")
+    );
+}

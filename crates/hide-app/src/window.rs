@@ -145,13 +145,30 @@ define_class!(
     }
 );
 
+/// The size of the window's content: 900 × 600 points. In a Debug build launched by a UI test
+/// (`HIDE_UI_TEST_IDENTITY` set), `HIDE_UI_TEST_WINDOW=<width>x<height>` says another, so the
+/// Mac App Store screenshots show the window as large as their canvas wants.
+fn content_size() -> NSSize {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("HIDE_UI_TEST_IDENTITY").is_some()
+        && let Ok(size) = std::env::var("HIDE_UI_TEST_WINDOW")
+        && let Some((width, height)) = size.split_once('x')
+        && let (Ok(width), Ok(height)) = (width.parse::<f64>(), height.parse::<f64>())
+        && width >= 720.
+        && height >= 480.
+    {
+        return NSSize::new(width, height);
+    }
+    NSSize::new(900., 600.)
+}
+
 impl MainWindowController {
     pub(crate) fn new(mtm: MainThreadMarker) -> Retained<Self> {
         // SAFETY: the window controller owns the window, so it is not released when closed.
         let window = unsafe {
             NSWindow::initWithContentRect_styleMask_backing_defer(
                 NSWindow::alloc(mtm),
-                NSRect::new(NSPoint::new(0., 0.), NSSize::new(900., 600.)),
+                NSRect::new(NSPoint::new(0., 0.), content_size()),
                 NSWindowStyleMask::Titled
                     | NSWindowStyleMask::Closable
                     | NSWindowStyleMask::Miniaturizable
