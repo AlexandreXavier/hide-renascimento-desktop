@@ -13,7 +13,7 @@
 #   env                       ASC_KEY_ID, ASC_ISSUER_ID and ASC_APP_ID, shared with the iPhone's script, and
 #                             what is only the Mac's, each with its default:
 #                               MAC_APP_CERTIFICATE        Apple Distribution
-#                               MAC_INSTALLER_CERTIFICATE  Mac Installer Distribution
+#                               MAC_INSTALLER_CERTIFICATE  3rd Party Mac Developer Installer
 #                               MAC_APP_PROFILE            HIDE para Mac App Store
 #   private_keys/AuthKey_<ASC_KEY_ID>.p8
 #   tools/asc
@@ -43,7 +43,7 @@ source "$asc_home/env"
 : "${ASC_ISSUER_ID:?ASC_ISSUER_ID is not in $asc_home/env}"
 : "${ASC_APP_ID:?ASC_APP_ID is not in $asc_home/env}"
 : "${MAC_APP_CERTIFICATE:=Apple Distribution}"
-: "${MAC_INSTALLER_CERTIFICATE:=Mac Installer Distribution}"
+: "${MAC_INSTALLER_CERTIFICATE:=3rd Party Mac Developer Installer}"
 : "${MAC_APP_PROFILE:=HIDE para Mac App Store}"
 asc=${ASC_TOOL:-$asc_home/tools/asc}
 xcodebuild=${XCODEBUILD:-xcodebuild}

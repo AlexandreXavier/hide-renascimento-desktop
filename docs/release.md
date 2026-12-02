@@ -12,7 +12,7 @@ From `main` to App Review, for HIDE for Mac. It is adapted from the notes of HID
   | `ASC_KEY_ID`, `ASC_ISSUER_ID` | the App Store Connect API key (`private_keys/AuthKey_<ASC_KEY_ID>.p8`) | none: required |
   | `ASC_APP_ID` | the app of the record, shared with the iPhone | none: required |
   | `MAC_APP_CERTIFICATE` | the Apple Distribution certificate that signs the app | `Apple Distribution` |
-  | `MAC_INSTALLER_CERTIFICATE` | the Mac installer certificate that signs the package the Mac App Store takes | `Mac Installer Distribution` |
+  | `MAC_INSTALLER_CERTIFICATE` | the Mac installer certificate that signs the package the Mac App Store takes | `3rd Party Mac Developer Installer` |
   | `MAC_APP_PROFILE` | the provisioning profile of the Mac App Store | `HIDE para Mac App Store` |
 
   `APP_PROFILE` and `SHARE_PROFILE`, in the same file, are the iPhone's and are not read. The certificates are in `signing/hide-signing.keychain-db` (password in `keychain.pass`), which the script unlocks, and the profile is installed on the Mac that releases. The archive itself is signed as the project says, with the development profile «HIDE para Mac Development», which that Mac must have too; the export signs it again.
@@ -27,7 +27,7 @@ From `main` to App Review, for HIDE for Mac. It is adapted from the notes of HID
 Done by a person, not by the script. The first build of the Mac cannot be archived for the store without them:
 
 1. In App Store Connect, add the macOS platform to the record and create version 1.0 for it. The page is filled from [app-store-listing.md](app-store-listing.md).
-2. In the developer account, create the **Mac Installer Distribution** certificate and the profile **HIDE para Mac App Store** (Mac App Store distribution, `uk.hideapp.hide`, with the app group `group.uk.hideapp.hide`, the Keychain group and the associated domain of the entitlements). Put the certificate in the signing keychain and the profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`.
+2. In the developer account, create the Mac installer certificate (**Mac Installer Distribution**; the account of HIDE issued it as **3rd Party Mac Developer Installer**, the name the script expects by default) and the profile **HIDE para Mac App Store** (Mac App Store distribution, `uk.hideapp.hide`, with the app group `group.uk.hideapp.hide`, the Keychain group and the associated domain of the entitlements). Put the certificate in the signing keychain and the profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`.
 
 ## Before every release
 
