@@ -382,7 +382,7 @@ fn the_export_is_signed_for_the_mac_app_store_with_the_certificates_and_the_prof
     );
     assert_eq!(
         sandbox.export_option("installerSigningCertificate"),
-        "Mac Installer Distribution"
+        "3rd Party Mac Developer Installer"
     );
     assert_eq!(
         sandbox.export_option("provisioningProfiles.uk\\.hideapp\\.hide"),
