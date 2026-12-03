@@ -1,6 +1,7 @@
 //! The texts of the Mac App Store page, docs/app-store-listing.md: the fields of the record it
 //! shares with the iPhone and the iPad (ADR-0002), and, in English (U.K.) and Spanish, the texts
-//! that are the Mac's own, within the limits of App Store Connect. Portuguese is pending.
+//! that are the Mac's own, within the limits of App Store Connect. In Portuguese, which has no name
+//! or subtitle of its own while the July app keeps the name, they are the three texts.
 //! That the texts keep to the glossary's words is checked in glossary.rs.
 
 use std::fs;
@@ -241,19 +242,55 @@ fn spanish_speaks_to_the_person_as_tu() {
     }
 }
 
+const PORTUGUESE: &str = "Português (Portugal)";
+
 #[test]
-fn portuguese_is_pending_as_on_the_iphone() {
-    let listing = listing();
-    let portuguese = section(&listing, "Português (Portugal)");
-    assert!(portuguese.contains("pending"), "{portuguese}");
-    assert!(
-        portuguese.contains("HIDE-Mensagens em Imagens"),
-        "the name that belongs to the July app: {portuguese}"
-    );
-    for name in ["Description", "Keywords", "Promotional text"] {
+fn portuguese_has_the_texts_of_the_mac_but_not_the_name_that_belongs_to_the_july_app() {
+    let portuguese = section(&listing(), PORTUGUESE);
+    for name in ["Name", "Subtitle"] {
         assert!(
             !portuguese.contains(&format!("**{name}:**")),
-            "Portuguese has no {name} yet"
+            "the name of the July app is not set here: {name}"
         );
+    }
+    for (name, limit) in [
+        ("Promotional text", 170),
+        ("Keywords", 100),
+        ("Description", 4000),
+    ] {
+        let length = field(&portuguese, name).chars().count();
+        assert!(length > 0, "{name} is empty");
+        assert!(
+            length <= limit,
+            "{name} has {length} characters, the limit is {limit}"
+        );
+    }
+}
+
+#[test]
+fn the_portuguese_description_says_what_the_mac_does_in_the_words_of_the_glossary() {
+    let portuguese = section(&listing(), PORTUGUESE);
+    let description = field(&portuguese, "Description");
+    for text in [
+        "Mensagem aberta",
+        "Mensagem destinada",
+        "imagem de cobertura",
+        "arraste",
+        "⌘V",
+        "Partilhar",
+        "PNG",
+        "QR",
+        "HIDE web",
+        "HIDE para iPhone e iPad",
+        "pertence a este Mac",
+        "cópia de segurança",
+        "macOS 12",
+    ] {
+        assert!(description.contains(text), "the description lacks «{text}»");
+    }
+    // «Endereçada» and «revelar» are the iPhone's older words.
+    let lower = format!("{description}\n{}", field(&portuguese, "Promotional text")).to_lowercase();
+    for old in ["endereçada", "revel", "esconder", "esconda"] {
+        assert!(!lower.contains(old), "«{old}» is not the glossary's word");
     }
 }
