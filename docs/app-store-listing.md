@@ -29,7 +29,7 @@ Limits: name and subtitle 30 characters, promotional text 170, keywords 100, des
 
 The Mac asks for no network, camera or Photos permission (ADR-0005), which is what the privacy label «Data Not Collected» rests on. The privacy policy is one for the record: `/privacy/ios` also covers the Mac, without changing its address.
 
-The Portuguese name «HIDE-Mensagens em Imagens» belongs to the July app (`com.hide.apple.native`), which is still for sale. Until it is withdrawn or renamed, the Portuguese texts cannot go on this record's page.
+The Portuguese name «HIDE-Mensagens em Imagens» belongs to the July app (`com.hide.apple.native`), which is still for sale. Until it is withdrawn or renamed, the Portuguese name and subtitle cannot go on this record's page; the other Portuguese texts can, and are below.
 
 ## English (U.K.)
 
@@ -121,4 +121,42 @@ En inglés, portugués y español, para Mac con Apple silicon o Intel, en macOS 
 
 ## Português (Portugal)
 
-The Portuguese texts of this page are pending: they wait for the Portuguese name of the record, «HIDE-Mensagens em Imagens», which still belongs to the July app, as on the iPhone. When it is free, write them here with the same fields as above, from the English ones, using the glossary's Portuguese terms.
+Name and subtitle are the record's: the Portuguese name «HIDE-Mensagens em Imagens» still belongs to the July app, so this section sets neither. It speaks to the person as «você» (the third person: «Oculte», «escolha»), like the iPhone's page, and uses the glossary's words (Ocultar, Extrair, mensagem destinada, imagem de cobertura). It was put in App Store Connect on 2026-12-03, before the first submission, with the support URL `/support/mac`.
+
+**Promotional text:**
+
+Oculte uma mensagem numa fotografia no Mac e envie-a como qualquer outra. Destinada a um contacto, só o dispositivo dele a pode extrair. Nada é recolhido.
+
+**Keywords:** esteganografia,segredo,oculto,escondido,fotografia,imagem,texto,código,qr,privacidade,mensagem,mac
+
+**Description:**
+
+Oculte uma mensagem dentro de uma fotografia. A fotografia fica igual e envia-a como qualquer outra fotografia.
+
+DOIS TIPOS DE MENSAGEM
+• Mensagem aberta: qualquer pessoa com a imagem e a HIDE a pode extrair.
+• Mensagem destinada: só o dispositivo do seu contacto a pode extrair.
+
+COMO FUNCIONA
+1. Escolha uma imagem de cobertura com ⌘O, ou arraste uma para a janela a partir do Finder ou da app Fotografias. Cole uma com ⌘V, se a tiver copiado. Serve qualquer formato que o macOS abra, HEIC incluído.
+2. Escreva a mensagem e escolha a quem se destina.
+3. Arraste a imagem para fora da janela, para o WhatsApp para Mac, o Mail ou o Finder. Ou use o menu Partilhar, guarde-a como PNG ou copie-a.
+
+Para extrair uma mensagem, arraste a imagem da sua conversa para a HIDE, largue-a sobre o ícone da HIDE no Dock, escolha Abrir com → HIDE no Finder, ou cole-a. A HIDE lê o próprio ficheiro, por isso a mensagem não se perde pelo caminho.
+
+CONTACTOS
+Guarde um contacto colando a ligação ou o código que essa pessoa partilhou consigo, ou lendo o QR de uma imagem: um ficheiro, uma imagem que arraste ou cole, ou uma captura de ecrã. Uma ligação de contacto aberta no Safari, no Mail ou no WhatsApp leva-o diretamente à HIDE. Compare com essa pessoa um número de 30 algarismos para marcar o contacto como verificado.
+
+A SUA IDENTIDADE PERTENCE A ESTE MAC
+Para receber mensagens destinadas, cria uma identidade. Ela pertence a este Mac: não vai para o iCloud, não passa para outro Mac, para o iPhone nem para a HIDE web, e não tem cópia de segurança. Cada pessoa com o seu próprio início de sessão no Mac tem a sua identidade e os seus contactos. Se mudar de Mac, cria uma nova identidade e partilha o novo código.
+
+NADA É RECOLHIDO
+A HIDE nunca se liga à internet. Sem registo, sem análises, sem anúncios. Não pede acesso à câmara nem à fototeca.
+
+FUNCIONA COM A HIDE WEB, O IPHONE E O IPAD
+Uma imagem ocultada no Mac pode ser extraída na HIDE web, gratuita no navegador, e na HIDE para iPhone e iPad, e vice-versa. Se comprou a HIDE para iPhone e iPad, a HIDE para Mac está incluída: não paga outra vez.
+
+BOM SABER
+Envie a imagem como fotografia. A mensagem resiste ao envio, mas perde-se se a imagem for recortada, editada ou redimensionada.
+
+Em inglês, português e espanhol, para Macs com Apple silicon ou Intel, no macOS 12 ou posterior.
