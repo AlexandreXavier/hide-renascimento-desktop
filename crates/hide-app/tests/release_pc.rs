@@ -36,7 +36,7 @@ echo "$@" >> "$FAKE_LOG/vercel.log"
 "#;
 
 const SETUP: &str = "HIDE_6.0.0_x64-setup.exe";
-const DEB: &str = "hide_6.0.0_amd64.deb";
+const DEB: &str = "HIDE_6.0.0_amd64.deb";
 const RPM: &str = "HIDE-6.0.0-1.x86_64.rpm";
 
 /// A Windows executable of nothing but its headers (PE32+), with an Authenticode signature block
@@ -223,7 +223,7 @@ fn each_installer_goes_to_its_private_key_and_none_replaces_one_already_there() 
         ),
         (
             DEB,
-            "desktop/linux/hide_6.0.0_amd64.deb",
+            "desktop/linux/HIDE_6.0.0_amd64.deb",
             "application/vnd.debian.binary-package",
         ),
         (

@@ -186,9 +186,9 @@ jobs:
         working-directory: crates/hide-tauri
       - run: |
           mkdir dist
-          cp "target/release/bundle/deb/hide_${VERSION}_amd64.deb" "target/release/bundle/rpm/HIDE-${VERSION}-1.x86_64.rpm" dist/
+          cp "target/release/bundle/deb/HIDE_${VERSION}_amd64.deb" "target/release/bundle/rpm/HIDE-${VERSION}-1.x86_64.rpm" dist/
       - name: The .deb and the .rpm, read, installed and removed, here and on Debian 12 and Fedora
-        run: crates/hide-tauri/linux/check-packages.sh "dist/hide_${VERSION}_amd64.deb" "dist/HIDE-${VERSION}-1.x86_64.rpm" crates/hide-macos/tests/fixtures/web/aberta.png "$VERSION"
+        run: crates/hide-tauri/linux/check-packages.sh "dist/HIDE_${VERSION}_amd64.deb" "dist/HIDE-${VERSION}-1.x86_64.rpm" crates/hide-macos/tests/fixtures/web/aberta.png "$VERSION"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux

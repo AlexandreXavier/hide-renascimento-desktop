@@ -27,9 +27,15 @@ for package in libwebkit2gtk-4.1-0 libgtk-3-0 libsecret-1-0; do
   [[ ", $depends," == *", $package"[,\ ]* ]] || fail "the .deb depends on $package: $depends"
 done
 ok "the .deb depends on WebKitGTK 4.1, GTK 3 and libsecret: $depends"
+# A Secret Service for the identity is recommended, never required: without one HIDE still hides
+# and reveals open messages (ADR-0008).
+[[ ", $(field Recommends)," == *", gnome-keyring,"* ]] || fail "the .deb recommends gnome-keyring: $(field Recommends)"
+[[ "$depends" != *gnome-keyring* ]] || fail "the .deb does not require gnome-keyring"
+ok "the .deb recommends gnome-keyring without requiring it"
 
 # --- The .deb, installed: the system's own packages are pulled in, and nothing is missing ---
 sudo apt-get install -y "$deb" > /dev/null
+echo "the .deb installs:"; dpkg -L hide | sed 's/^/  /'
 [ -x "$binary" ] || fail "$binary is installed"
 missing=$(ldd "$binary" | grep 'not found' || true)
 [ -z "$missing" ] || fail "every library of $binary is installed: $missing"
@@ -84,6 +90,9 @@ for library in 'libwebkit2gtk-4.1.so.0()(64bit)' 'libgtk-3.so.0()(64bit)' 'libse
   grep -qxF "$library" <<< "$requires" || fail "the .rpm requires $library: $requires"
 done
 ok "the .rpm is hide $version and requires WebKitGTK 4.1, GTK 3 and libsecret"
+rpm -qp --recommends "$rpm" 2> /dev/null | grep -qx gnome-keyring || fail "the .rpm recommends gnome-keyring"
+! grep -q gnome-keyring <<< "$requires" || fail "the .rpm does not require gnome-keyring"
+ok "the .rpm recommends gnome-keyring without requiring it"
 files=$(rpm -qpl "$rpm" 2> /dev/null)
 for file in "$binary" "$desktop"; do
   grep -qxF "$file" <<< "$files" || fail "the .rpm installs $file"

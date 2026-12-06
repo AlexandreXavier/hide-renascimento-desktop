@@ -8,11 +8,13 @@
     "linux": {
       "deb": {
         "depends": ["libsecret-1-0"],
+        "recommends": ["gnome-keyring"],
         "section": "graphics",
         "priority": "optional"
       },
       "rpm": {
         "depends": ["libsecret-1.so.0()(64bit)"],
+        "recommends": ["gnome-keyring"],
         "release": "1"
       }
     }

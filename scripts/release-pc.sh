@@ -42,7 +42,7 @@ version=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["v
 # What the release workflow names each installer, where the site keeps it, and what it is.
 installers=(
   "HIDE_${version}_x64-setup.exe|desktop/windows|application/vnd.microsoft.portable-executable"
-  "hide_${version}_amd64.deb|desktop/linux|application/vnd.debian.binary-package"
+  "HIDE_${version}_amd64.deb|desktop/linux|application/vnd.debian.binary-package"
   "HIDE-${version}-1.x86_64.rpm|desktop/linux|application/x-rpm"
 )
 

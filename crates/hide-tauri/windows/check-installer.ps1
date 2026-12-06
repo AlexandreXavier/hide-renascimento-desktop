@@ -30,6 +30,18 @@ $classes = 'HKCU:\Software\Classes'
 $progId = 'uk.hideapp.hide.imagem'
 $extensions = '.png', '.jpg', '.jpeg'
 $contacts = Join-Path $env:APPDATA 'HIDE\contactos.json'
+
+# The app an extension opens with for this person (the default value of its key), if any.
+function DefaultOf([string] $extension) {
+  $key = Get-Item "$classes\$extension" -ErrorAction SilentlyContinue
+  if ($key) { $key.GetValue('') } else { $null }
+}
+
+# The ProgIDs «Abrir com» offers for an extension.
+function OpenWith([string] $extension) {
+  $key = Get-Item "$classes\$extension\OpenWithProgids" -ErrorAction SilentlyContinue
+  if ($key) { $key.GetValueNames() } else { @() }
+}
 $identity = 'uk.hideapp.hide.identidade/v1'
 
 # HIDE 4.x, as electron-builder installs it for one user, and the person's own choice for PNG.
@@ -46,11 +58,11 @@ New-Item -Force $oldKey | Out-Null
 Set-ItemProperty $oldKey DisplayName 'HIDE 4.1.1'
 New-Item -Force "$classes\.png" | Out-Null
 Set-Item "$classes\.png" 'hide4.test.png'
-$jpgDefault = (Get-Item "$classes\.jpg" -ErrorAction SilentlyContinue)?.GetValue('')
+$jpgDefault = (DefaultOf ".jpg")
 
 # An identity and contacts of HIDE 6.0, as if a version were already in use.
 New-Item -ItemType Directory -Force (Split-Path $contacts) | Out-Null
-Set-Content -NoNewline $contacts '{"contactos":[{"nome":"Ana"}]}'
+[IO.File]::WriteAllText($contacts, '{"contactos":[{"nome":"Ana"}]}')
 cmdkey "/generic:$identity" /user:v1 /pass:chave-de-teste | Out-Null
 
 function Install([string] $what) {
@@ -67,7 +79,7 @@ function Kept([string] $after) {
   Check (Test-Path $old) "HIDE 4.x is still installed $after"
   Check (Test-Path $oldKey) "HIDE 4.x is still in Apps $after"
   Check ((Get-Item "$classes\.png").GetValue('') -eq 'hide4.test.png') "the app chosen for PNG is the person's $after"
-  Check ((Get-Item "$classes\.jpg" -ErrorAction SilentlyContinue)?.GetValue('') -eq $jpgDefault) "the app for JPEG is unchanged $after"
+  Check ((DefaultOf ".jpg") -eq $jpgDefault) "the app for JPEG is unchanged $after"
   foreach ($extension in $extensions) {
     Check (-not (Test-Path "$classes\$extension\UserChoice")) "no choice of app is made for $extension $after"
   }
@@ -95,7 +107,7 @@ Check (@(Get-ChildItem $programs -Recurse -Filter *.lnk | Where-Object { Same (T
 $command = (Get-Item "$classes\$progId\shell\open\command").GetValue('')
 Check ($command -eq "`"$exe`" `"%1`"") "the ProgID opens the image with HIDE.exe ($command)"
 foreach ($extension in $extensions) {
-  $listed = (Get-Item "$classes\$extension\OpenWithProgids" -ErrorAction SilentlyContinue)?.GetValueNames()
+  $listed = (OpenWith $extension)
   Check ($listed -contains $progId) "«Abrir com» offers HIDE for $extension"
 }
 Kept 'after installing'
@@ -123,7 +135,7 @@ foreach ($place in $programs, $desktop) {
 }
 Check (-not (Test-Path "$classes\$progId")) 'uninstalling removes the ProgID'
 foreach ($extension in $extensions) {
-  $listed = (Get-Item "$classes\$extension\OpenWithProgids" -ErrorAction SilentlyContinue)?.GetValueNames()
+  $listed = (OpenWith $extension)
   Check (-not ($listed -contains $progId)) "uninstalling takes HIDE out of «Abrir com» for $extension"
 }
 Kept 'after uninstalling'
