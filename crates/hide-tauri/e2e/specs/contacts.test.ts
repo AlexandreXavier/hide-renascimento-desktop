@@ -273,14 +273,19 @@ test("a contact is saved, kept, verified, given a new code, renamed and removed"
 /** The PNG of the QR of `text`, as «O meu código» draws one, in the test's folder. */
 async function qrImage(session: Session, text: string, name: string): Promise<string> {
   // The app's own command draws it: the test has no QR library of its own.
-  const base64 = await session.execute<string>(
-    `return window.__TAURI_INTERNALS__.invoke("qr", { text: arguments[0] }).then((png) => {
-       let binary = "";
-       for (const byte of new Uint8Array(png)) binary += String.fromCharCode(byte);
-       return btoa(binary);
-     });`,
+  const base64 = await session.executeAsync<string>(
+    `const done = arguments[arguments.length - 1];
+     window.__TAURI_INTERNALS__.invoke("qr", { text: arguments[0] }).then(
+       (png) => {
+         let binary = "";
+         for (const byte of new Uint8Array(png)) binary += String.fromCharCode(byte);
+         done(btoa(binary));
+       },
+       (error) => done("ERROR " + String(error)),
+     );`,
     text,
   );
+  assert.ok(!base64.startsWith("ERROR"), base64);
   const file = path.join(files.folder, name);
   writeFileSync(file, Buffer.from(base64, "base64"));
   return file;

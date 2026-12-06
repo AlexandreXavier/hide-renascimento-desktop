@@ -227,6 +227,11 @@ export class Session {
   execute<T>(script: string, ...args: unknown[]): Promise<T> {
     return this.command("POST", "/execute/sync", { script, args });
   }
+
+  /** Runs `script`, which gives its answer to the callback that is its last argument. */
+  executeAsync<T>(script: string, ...args: unknown[]): Promise<T> {
+    return this.command("POST", "/execute/async", { script, args });
+  }
 }
 
 /**
