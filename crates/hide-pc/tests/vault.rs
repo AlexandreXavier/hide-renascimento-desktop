@@ -139,7 +139,8 @@ fn each_item_keeps_its_own_identity() {
 }
 
 /// What a storage with no vault behind it does: it says so, has no identity and keeps none, and
-/// Extrair still gives open messages. An addressed one is not for this PC.
+/// Extrair still gives open messages. An addressed one is not for this PC. Windows always has one.
+#[cfg(not(windows))]
 fn says_it_does_not_exist() {
     let storage = VaultIdentityStorage::for_ui_test(&test_name("absent")).unwrap();
     assert!(!storage.exists(), "there is no vault");
