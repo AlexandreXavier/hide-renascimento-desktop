@@ -97,8 +97,11 @@ files=$(rpm -qpl "$rpm" 2> /dev/null)
 for file in "$binary" "$desktop"; do
   grep -qxF "$file" <<< "$files" || fail "the .rpm installs $file"
 done
-rpm2cpio "$rpm" | cpio -i --quiet --to-stdout ".$desktop" | grep -q '^MimeType=image/png;image/jpeg' ||
-  fail "the .rpm's HIDE.desktop declares image/png and image/jpeg"
+rpm_entry=$(rpm2cpio "$rpm" | cpio -i --quiet --to-stdout '*/HIDE.desktop')
+for type in image/png image/jpeg; do
+  [[ ";$(grep -E '^MimeType=' <<< "$rpm_entry" | cut -d = -f 2-);" == *";$type;"* ]] ||
+    fail "the .rpm's HIDE.desktop declares $type: $rpm_entry"
+done
 ok "the .rpm installs the app and its entry, which declares PNG and JPEG"
 
 # --- Each installed on its distribution, with what that distribution's packages bring ---

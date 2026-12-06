@@ -101,15 +101,10 @@ jobs:
           cargo tauri build "${args[@]}"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp "$GITHUB_WORKSPACE/target/release/bundle/nsis/HIDE_${VERSION}_x64-setup.exe" "$GITHUB_WORKSPACE/dist/"
-      # A signature Windows itself trusts, on the app and on the setup.exe.
+      # A signature Windows itself trusts, on the setup.exe and on the HIDE.exe it installs.
       - if: env.SIGNS == 'true'
         shell: pwsh
-        run: |
-          foreach ($file in "dist\HIDE_${env:VERSION}_x64-setup.exe", 'target\release\HIDE.exe') {
-            $signature = Get-AuthenticodeSignature $file
-            Write-Host "${file}: $($signature.Status), $($signature.SignerCertificate.Subject)"
-            if ($signature.Status -ne 'Valid') { throw "${file} is not validly signed" }
-          }
+        run: crates/hide-tauri/windows/check-signature.ps1 "dist\HIDE_${env:VERSION}_x64-setup.exe"
       - name: The setup.exe installed, updated and uninstalled beside a HIDE 4.x
         shell: pwsh
         run: crates/hide-tauri/windows/check-installer.ps1 "dist\HIDE_${env:VERSION}_x64-setup.exe" crates\hide-macos\tests\fixtures\web\aberta.png $env:VERSION
@@ -133,13 +128,7 @@ jobs:
             ConvertTo-Json -Depth 6 | Set-Content $config
           cargo tauri build --bundles nsis --ci --config $config
           if ($LASTEXITCODE -ne 0) { throw 'the build with the signing hook failed' }
-          foreach ($file in "..\..\target\release\bundle\nsis\HIDE_${env:VERSION}_x64-setup.exe", '..\..\target\release\HIDE.exe') {
-            $signature = Get-AuthenticodeSignature $file
-            Write-Host "${file}: $($signature.Status), $($signature.SignerCertificate.Subject)"
-            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $certificate.Thumbprint) {
-              throw "${file} was not signed through the hook"
-            }
-          }
+          windows\check-signature.ps1 "..\..\target\release\bundle\nsis\HIDE_${env:VERSION}_x64-setup.exe" $certificate.Thumbprint
           Remove-Item -Recurse ..\..\target\release\bundle\nsis
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
