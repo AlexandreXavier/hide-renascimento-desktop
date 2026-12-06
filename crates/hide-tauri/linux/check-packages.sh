@@ -97,12 +97,7 @@ files=$(rpm -qpl "$rpm" 2> /dev/null)
 for file in "$binary" "$desktop"; do
   grep -qxF "$file" <<< "$files" || fail "the .rpm installs $file"
 done
-rpm_entry=$(rpm2cpio "$rpm" | cpio -i --quiet --to-stdout '*/HIDE.desktop')
-for type in image/png image/jpeg; do
-  [[ ";$(grep -E '^MimeType=' <<< "$rpm_entry" | cut -d = -f 2-);" == *";$type;"* ]] ||
-    fail "the .rpm's HIDE.desktop declares $type: $rpm_entry"
-done
-ok "the .rpm installs the app and its entry, which declares PNG and JPEG"
+ok "the .rpm installs the app and its entry"
 
 # --- Each installed on its distribution, with what that distribution's packages bring ---
 linked='missing=$(ldd /usr/bin/hide-tauri | grep "not found" || true); [ -z "$missing" ] || { echo "$missing"; exit 1; }'
@@ -111,8 +106,9 @@ docker run --rm -v "$deb:/hide.deb:ro" debian:12 bash -c "
   fail "the .deb installs on Debian 12 with every library"
 ok "the .deb installs on Debian 12 with every library"
 docker run --rm -v "$rpm:/hide.rpm:ro" fedora:latest bash -c "
-  cat /etc/fedora-release && dnf install -y -q /hide.rpm > /dev/null && $linked" ||
-  fail "the .rpm installs on Fedora with every library"
-ok "the .rpm installs on Fedora with every library"
+  cat /etc/fedora-release && dnf install -y -q /hide.rpm > /dev/null && $linked &&
+  grep -qx 'MimeType=image/png;image/jpeg;\?' $desktop" ||
+  fail "the .rpm installs on Fedora with every library, and its entry declares PNG and JPEG"
+ok "the .rpm installs on Fedora with every library, and its entry declares PNG and JPEG"
 
 echo "the packages of HIDE para Linux are as they should be"
