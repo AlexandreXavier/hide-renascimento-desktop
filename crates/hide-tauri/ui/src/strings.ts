@@ -46,9 +46,37 @@ export function format(template: string, args: readonly string[]): string {
  */
 export function appLanguage(preferred: readonly string[]): Language {
   for (const name of preferred) {
-    const primary = name.split(/[-_.]/)[0].toLowerCase();
+    const primary = primaryOf(name);
     if (primary === "pt") return "pt-PT";
     if (primary === "en" || primary === "es") return primary;
   }
   return "en";
+}
+
+/**
+ * How numbers are written in `language`, the app's, on a system whose preferred languages are
+ * `preferred`, as on the Mac. On a system that speaks the app's language it is the system's own
+ * way, with its region: Mexico's Spanish groups four digits, Spain's does not. On a system in
+ * another language it is that of the app's language: the system's region would write English
+ * with French grouping.
+ */
+export function numberFormat(preferred: readonly string[], language: Language): Intl.NumberFormat {
+  const system = preferred[0];
+  const tag = system !== undefined && primaryOf(system) === primaryOf(language) ? bcp47(system) : language;
+  try {
+    return new Intl.NumberFormat(tag, { maximumFractionDigits: 0 });
+  } catch {
+    // A name the webview does not take.
+    return new Intl.NumberFormat(language, { maximumFractionDigits: 0 });
+  }
+}
+
+/** The language of a name such as «pt-PT», «es-419» or «es_MX.UTF-8», without its region. */
+function primaryOf(name: string): string {
+  return name.split(/[-_.@]/)[0].toLowerCase();
+}
+
+/** A name as Linux writes it («es_MX.UTF-8») as the web writes it («es-MX»). */
+function bcp47(name: string): string {
+  return name.split(/[.@]/)[0].replace(/_/g, "-");
 }

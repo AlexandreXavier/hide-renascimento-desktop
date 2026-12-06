@@ -333,6 +333,29 @@
         }
       }
     },
+    "A ocultar a mensagem…" : {
+      "comment" : "HIDE para Windows e HIDE para Linux: o nome da barra de progresso enquanto a mensagem é ocultada.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiding the message…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultando el mensaje…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ocultar a mensagem…"
+          }
+        }
+      }
+    },
     "A verificação compara a sua identidade com a deste contacto, por isso precisa de uma identidade neste dispositivo." : {
       "localizations" : {
         "en" : {
@@ -1171,6 +1194,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta imagem é demasiado pequena para levar uma mensagem."
+          }
+        }
+      }
+    },
+    "Esta imagem é HEIC, um formato que a HIDE não abre neste computador. Converta-a para JPEG ou PNG e escolha-a de novo." : {
+      "comment" : "HIDE para Windows e HIDE para Linux: uma fotografia HEIC escolhida como imagem de cobertura.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This image is HEIC, a format HIDE does not open on this computer. Convert it to JPEG or PNG and choose it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta imagen es HEIC, un formato que HIDE no abre en este ordenador. Conviértela a JPEG o PNG y vuelve a elegirla."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta imagem é HEIC, um formato que a HIDE não abre neste computador. Converta-a para JPEG ou PNG e escolha-a de novo."
           }
         }
       }

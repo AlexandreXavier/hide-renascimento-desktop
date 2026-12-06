@@ -17,9 +17,49 @@
       <button type="button" role="tab" id="separador-contactos" aria-controls="contactos" aria-selected="false" aria-keyshortcuts="Control+3" tabindex="-1" data-tr="Contactos"></button>
     </nav>
     <main>
-      <section class="seccao" role="tabpanel" id="ocultar" aria-labelledby="separador-ocultar">
-        <div class="coluna imagem"></div>
-        <div class="coluna"></div>
+      <section class="seccao com-paginas" role="tabpanel" id="ocultar" aria-labelledby="separador-ocultar">
+        <!-- The cover on one side; the message and «Ocultar mensagem» on the other. -->
+        <div class="pagina" id="ocultar-edicao">
+          <div class="coluna imagem">
+            <div class="moldura">
+              <img id="ocultar-capa" data-tr-alt="Imagem de cobertura" hidden />
+            </div>
+            <div id="ocultar-estado-da-capa" class="estado" role="status" aria-live="polite"></div>
+            <p id="ocultar-dimensao" class="medida" hidden></p>
+            <p id="ocultar-reduzida" class="medida secundario" hidden></p>
+            <button type="button" id="ocultar-escolher" aria-keyshortcuts="Control+O" data-tr="Escolher imagem…"></button>
+            <input type="file" id="ocultar-ficheiro" class="escondido" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif" />
+          </div>
+          <div class="coluna">
+            <label for="mensagem-a-ocultar" data-tr="Mensagem"></label>
+            <textarea id="mensagem-a-ocultar" rows="8" spellcheck="false" autocomplete="off" aria-describedby="ocultar-espaco"></textarea>
+            <p id="ocultar-espaco" class="secundario" aria-live="polite"></p>
+            <div class="accoes">
+              <button type="button" id="ocultar-mensagem" data-tr="Ocultar mensagem" disabled></button>
+              <progress id="ocultar-progresso" data-tr-label="A ocultar a mensagem…" hidden></progress>
+            </div>
+            <p id="ocultar-falha" class="falha" role="alert" hidden></p>
+          </div>
+        </div>
+        <!-- The result: the image on one side, what to do with it on the other. -->
+        <div class="pagina" id="ocultar-resultado" hidden>
+          <div class="coluna imagem">
+            <div class="moldura">
+              <img id="resultado-imagem" data-tr-alt="Imagem com a mensagem oculta" draggable="false" />
+            </div>
+            <p id="resultado-dimensao" class="secundario"></p>
+          </div>
+          <div class="coluna">
+            <h2 data-tr="Mensagem oculta"></h2>
+            <div class="accoes verticais">
+              <button type="button" id="resultado-guardar" aria-keyshortcuts="Control+S" data-tr="Guardar…"></button>
+              <button type="button" id="resultado-copiar" data-tr="Copiar"></button>
+              <button type="button" id="resultado-nova" data-tr="Nova mensagem" hidden></button>
+              <button type="button" id="resultado-fechar" aria-keyshortcuts="Escape" data-tr="Fechar"></button>
+            </div>
+            <p id="resultado-falha" class="falha" role="alert" hidden></p>
+          </div>
+        </div>
       </section>
       <section class="seccao" role="tabpanel" id="extrair" aria-labelledby="separador-extrair" hidden>
         <div class="coluna imagem">

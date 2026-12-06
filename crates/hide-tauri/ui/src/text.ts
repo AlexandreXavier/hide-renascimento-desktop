@@ -2,14 +2,21 @@
 // HIDE/Localizable.xcstrings while the interface is built. A text is looked up by its key, the
 // Portuguese text, as on the iPhone and the Mac.
 import tables from "virtual:strings";
-import { appLanguage, format, type Language } from "./strings.ts";
+import { appLanguage, format, numberFormat, type Language } from "./strings.ts";
 
 let language: Language = "en";
+let numbers = numberFormat([], language);
 
 /** Speaks the first of the system's `preferred` languages that the app speaks, else English. */
 export function speak(preferred: readonly string[]) {
   language = appLanguage(preferred);
+  numbers = numberFormat(preferred, language);
   document.documentElement.lang = language;
+}
+
+/** `value` written as the app's language writes numbers, with its grouping. */
+export function number(value: number): string {
+  return numbers.format(value);
 }
 
 /** The text of `key` in the app's language, with `args` in place of its %@. */

@@ -16,9 +16,15 @@ mod linux;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub(crate) use linux::SystemClipboard;
+pub(crate) use linux::{SystemClipboard, put_png};
 #[cfg(windows)]
-pub(crate) use windows::SystemClipboard;
+pub(crate) use windows::{SystemClipboard, put_png};
+
+/// Nothing is put where the app has no way to the system's clipboard.
+#[cfg(not(any(windows, target_os = "linux")))]
+pub(crate) fn put_png(_png: Vec<u8>) -> bool {
+    false
+}
 
 /// The original forms of an image, in the order they are preferred.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

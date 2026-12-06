@@ -59,6 +59,13 @@ test("only an image without a message says more than the Mac", () => {
   }
 });
 
+// hide-pc refuses a HEIC cover with a code of its own (ADR-0007): the PC does not open HEIC.
+test("a HEIC photo says it has to be converted first", () => {
+  const [text] = explanation("HEIC_UNSUPPORTED");
+  assert.ok(text?.includes("HEIC") && text.includes("JPEG ou PNG"), text);
+  assert.ok(repository("crates/hide-pc/src/cover.rs").includes(`"HEIC_UNSUPPORTED"`), "hide-pc's code");
+});
+
 // A file that never reached the engine, as on the Mac, which shows INVALID_IMAGE's text.
 test("a code the engine does not have says the image did not open", () => {
   assert.deepEqual(explanation("UNREADABLE_FILE"), explanation("INVALID_IMAGE"));

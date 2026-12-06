@@ -33,6 +33,9 @@ const texts: Record<string, string> = {
   UNKNOWN_CONTACT: "Este contacto já não existe.",
   SAME_CODE: "Este já é o código deste contacto.",
   STORAGE_UNAVAILABLE: "Não foi possível ler nem guardar os contactos neste dispositivo.",
+  // hide-pc's own: the PC does not open HEIC (ADR-0007).
+  HEIC_UNSUPPORTED:
+    "Esta imagem é HEIC, um formato que a HIDE não abre neste computador. Converta-a para JPEG ou PNG e escolha-a de novo.",
 };
 
 /**

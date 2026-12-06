@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { appLanguage, format, tablesOf, type Catalog } from "./strings.ts";
+import { appLanguage, format, numberFormat, tablesOf, type Catalog } from "./strings.ts";
 
 const catalog: Catalog = JSON.parse(
   readFileSync(new URL("../../../../HIDE/Localizable.xcstrings", import.meta.url), "utf8"),
@@ -70,4 +70,22 @@ test("a system in no language of the app has it in English", () => {
 test("a language named as on Linux is understood", () => {
   assert.equal(appLanguage(["es_ES.UTF-8"]), "es");
   assert.equal(appLanguage(["PT_pt"]), "pt-PT");
+});
+
+// As on the Mac (LanguageUITests): the system's own way of writing numbers when it speaks the app's
+// language, else the way of the app's language.
+test("numbers are written as the system writes them, in the app's language", () => {
+  const written = (preferred: string[]) => numberFormat(preferred, appLanguage(preferred)).format(2378);
+  assert.equal(written(["en-GB"]), "2,378");
+  assert.equal(written(["es-ES"]), "2378");
+  assert.equal(written(["pt-PT"]), "2378");
+  assert.equal(written(["es-MX"]), "2,378");
+  assert.equal(written(["es_MX.UTF-8"]), "2,378");
+  assert.equal(numberFormat(["pt-PT"], "pt-PT").format(12345), "12 345");
+});
+
+// The region of a system in another language would write English with French grouping.
+test("a system in another language writes numbers as the app's language does", () => {
+  assert.equal(numberFormat(["fr-FR"], "en").format(12345), "12,345");
+  assert.equal(numberFormat(["de-DE", "es-ES"], "es").format(12345), "12.345");
 });
