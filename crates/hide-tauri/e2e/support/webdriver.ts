@@ -36,7 +36,7 @@ export function testEnvironment(extra: Record<string, string> = {}): NodeJS.Proc
   return environment;
 }
 
-const ELEMENT = "element-6066-11e4-a23a-4613f9b0d0b5";
+const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 const PORT = 4444;
 
 /** tauri-driver, and through it the native driver, with the environment the app inherits. */

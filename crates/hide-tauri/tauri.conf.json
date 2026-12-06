@@ -9,6 +9,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "HIDE",
         "width": 960,
         "height": 640,

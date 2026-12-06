@@ -86,6 +86,10 @@ pub fn run() {
             },
         ))
         .plugin(own_pages())
+        .setup(|app| {
+            open_window(app.handle())?;
+            Ok(())
+        })
         .manage(Engine(Hide::new(PcDecoder)))
         .manage(Opened(Mutex::new(launched)))
         .invoke_handler(tauri::generate_handler![
@@ -96,6 +100,34 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("HIDE could not start");
+}
+
+/// Opens the one window, as tauri.conf.json describes it.
+fn open_window(app: &AppHandle) -> tauri::Result<()> {
+    let config = app.config().app.windows.first().cloned();
+    let config = config.expect("tauri.conf.json describes the window");
+    #[allow(unused_mut)]
+    let mut window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+    #[cfg(all(windows, debug_assertions))]
+    if let Some(arguments) = webdriver_arguments() {
+        window = window.additional_browser_args(&arguments);
+    }
+    window.build()?;
+    Ok(())
+}
+
+/// What msedgedriver asks of WebView2 to drive it, when tauri-driver starts a debug build for the
+/// UI tests: WebView2 takes these arguments only from the app, which otherwise gives its own.
+#[cfg(all(windows, debug_assertions))]
+fn webdriver_arguments() -> Option<String> {
+    if std::env::var("TAURI_WEBVIEW_AUTOMATION").as_deref() != Ok("true") {
+        return None;
+    }
+    let driver = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok()?;
+    // wry's own arguments, then the driver's.
+    Some(format!(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection {driver}"
+    ))
 }
 
 /// Keeps every webview on the app's own pages: a link or a redirection elsewhere is not followed.

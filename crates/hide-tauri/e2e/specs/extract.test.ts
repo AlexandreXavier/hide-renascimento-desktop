@@ -46,10 +46,23 @@ after(async () => {
   await driver?.stop();
 });
 
-/** The app launched with `image` on its command line, until `done` is over. */
+/** A second launch of the app with `image` on its command line, as «Abrir com» makes it. */
+async function openWith(image: string) {
+  const second = spawn(app, [webImage(image)], { env: testEnvironment(), stdio: "inherit" });
+  const [code] = await once(second, "exit");
+  assert.equal(code, 0, "the second launch hands its command line over and exits");
+}
+
+/**
+ * The app launched with `image` on its command line, until `done` is over. msedgedriver puts "--"
+ * before every argument it is given for the app, so on Windows the app is launched first and the
+ * image opened by a second launch, which the first takes as its own command line.
+ */
 async function opening(image: string, done: (session: Session) => Promise<void>) {
-  const session = await driver.launch([webImage(image)]);
+  const windows = process.platform === "win32";
+  const session = await driver.launch(windows ? [] : [webImage(image)]);
   try {
+    if (windows) await openWith(image);
     await done(session);
   } finally {
     await session.close();
@@ -117,10 +130,7 @@ test("an image opened with the app already open goes to the window there, in Ext
     await session.click("#separador-contactos");
     assert.equal((await shown(session)).section, "separador-contactos");
 
-    // A second launch, as «Abrir com» makes it: it hands its command line over and exits.
-    const second = spawn(app, [webImage("aberta.png")], { env: testEnvironment(), stdio: "inherit" });
-    const [code] = await once(second, "exit");
-    assert.equal(code, 0, "the second launch exits");
+    await openWith("aberta.png");
 
     const window = await eventually(() => shown(session), (s) => s.message !== null);
     assert.equal(window.message, "Mensagem aberta — ação, coração 🌿\nsegunda linha");
