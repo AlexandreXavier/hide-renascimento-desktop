@@ -68,5 +68,12 @@ test("O and V without Ctrl, or with another modifier, are typed", () => {
   assert.equal(commandForShortcut(key("KeyO")), undefined);
   assert.equal(commandForShortcut(key("KeyV", { ctrlKey: true, shiftKey: true })), undefined);
   assert.equal(commandForShortcut(key("KeyV", { ctrlKey: true, altKey: true })), undefined);
-  assert.equal(commandForShortcut(key("KeyC", { ctrlKey: true })), undefined);
+  assert.equal(commandForShortcut(key("KeyX", { ctrlKey: true })), undefined);
+  assert.equal(commandForShortcut(key("KeyS", { ctrlKey: true, shiftKey: true })), undefined);
+});
+
+// Ctrl+S saves the result of Ocultar and Ctrl+C copies it, as ⌘S and ⌘C on the Mac.
+test("Ctrl+S saves and Ctrl+C copies", () => {
+  assert.equal(commandForShortcut(key("KeyS", { ctrlKey: true })), "guardar");
+  assert.equal(commandForShortcut(key("KeyC", { ctrlKey: true })), "copiar");
 });

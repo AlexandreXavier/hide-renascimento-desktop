@@ -45,6 +45,16 @@ impl SystemClipboard {
     }
 }
 
+/// Puts `png` on the clipboard as `image/png`, and nothing else: «Copiar» of Ocultar. The app
+/// gives it to whatever pastes, while it runs. On the main thread only.
+pub(crate) fn put_png(png: Vec<u8>) -> bool {
+    let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
+    let png_target = gtk::TargetEntry::new("image/png", gtk::TargetFlags::empty(), 0);
+    clipboard.set_with_data(&[png_target], move |_, selection, _| {
+        selection.set(&gdk::Atom::intern("image/png"), 8, &png);
+    })
+}
+
 impl Offer for SystemClipboard {
     fn files(&mut self) -> Vec<PathBuf> {
         if !self.offers("text/uri-list") {
