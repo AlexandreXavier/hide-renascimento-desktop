@@ -38,4 +38,7 @@ export function translatePage() {
   for (const element of document.querySelectorAll<HTMLImageElement>("img[data-tr-alt]")) {
     element.alt = tr(element.dataset.trAlt!);
   }
+  for (const element of document.querySelectorAll<HTMLInputElement>("input[data-tr-placeholder]")) {
+    element.placeholder = tr(element.dataset.trPlaceholder!);
+  }
 }

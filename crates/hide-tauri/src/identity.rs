@@ -28,6 +28,11 @@ impl MyIdentity {
             vault,
         }
     }
+
+    /// The identity, which the contacts share: their verification numbers are made with it.
+    pub(crate) fn identity(&self) -> &Identity {
+        &self.identity
+    }
 }
 
 #[cfg(debug_assertions)]

@@ -6,6 +6,7 @@
 //
 // The identity is in the system's vault, which the app reads and writes; nothing of it is here.
 import { invoke } from "@tauri-apps/api/core";
+import { announce, watch } from "./changes.ts";
 import { explanation } from "./explanation.ts";
 import { tr } from "./text.ts";
 
@@ -34,6 +35,8 @@ export function start() {
     await navigator.clipboard.writeText(link.textContent ?? "");
     copy.textContent = tr("Copiada");
   });
+  // The identity may be created elsewhere: in the verification of a contact.
+  watch("identidade", () => void refresh());
   void refresh();
 }
 
@@ -53,6 +56,7 @@ async function createIdentity() {
   create.disabled = true;
   try {
     show({ kind: "code", link: await invoke<string>("create_identity") });
+    announce("identidade");
   } catch (code) {
     show({ kind: "none", error: String(code) });
   } finally {

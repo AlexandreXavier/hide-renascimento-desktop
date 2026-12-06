@@ -11,15 +11,19 @@
 //! - [`VaultIdentityStorage`]: the engine's [`hide_core::IdentityStorage`], in the Credential
 //!   Manager on Windows and the Secret Service on Linux; on a Linux without one, it says that it
 //!   does not exist.
+//! - [`FileContactsStorage`]: the engine's [`hide_core::ContactsStorage`], `contactos.json` in the
+//!   account's data folder ([`data_folder_in`]), written whole each time.
 // Only the calls to the Credential Manager are unsafe.
 #![deny(unsafe_code)]
 
 mod colour;
+mod contacts_file;
 mod cover;
 mod decoder;
 mod orientation;
 mod vault;
 
+pub use contacts_file::{FileContactsStorage, data_folder_in};
 pub use cover::{CoverError, cover};
 pub use decoder::PcDecoder;
 pub use vault::{NoVault, VaultIdentityStorage};

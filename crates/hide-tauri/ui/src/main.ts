@@ -7,6 +7,8 @@
 // keep what they have.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import * as addContact from "./add-contact.ts";
+import * as contacts from "./contacts.ts";
 import * as extract from "./extract.ts";
 import * as hide from "./hide.ts";
 import * as myCode from "./my-code.ts";
@@ -93,6 +95,28 @@ function hideCommand(command: Command): boolean {
   }
 }
 
+/**
+ * What they do in Contactos: while «Adicionar contacto» is open, the image whose QR it reads; else
+ * an image pasted goes to Extrair, as on the Mac.
+ */
+function contactsCommand(command: Command): boolean {
+  switch (command) {
+    case "abrir":
+      if (!addContact.isOpen()) return false;
+      addContact.chooseQrImage();
+      return true;
+    case "colar":
+      if (addContact.isOpen()) {
+        void addContact.pasteQr();
+      } else {
+        void extract.pasteImage().then((pasted) => pasted && choose("extrair"));
+      }
+      return true;
+    default:
+      return false;
+  }
+}
+
 document.addEventListener("keydown", (event) => {
   const section = sectionForShortcut(event);
   if (section !== undefined) {
@@ -110,7 +134,11 @@ document.addEventListener("keydown", (event) => {
   if (command === undefined) return;
   if ((command === "colar" || command === "copiar") && takesText(event.target)) return;
   const done =
-    chosen === "extrair" ? extractCommand(command) : chosen === "ocultar" ? hideCommand(command) : false;
+    chosen === "extrair"
+      ? extractCommand(command)
+      : chosen === "ocultar"
+        ? hideCommand(command)
+        : contactsCommand(command);
   if (done) event.preventDefault();
 });
 
@@ -129,6 +157,8 @@ async function start() {
   extract.start();
   hide.start();
   myCode.start();
+  addContact.start();
+  contacts.start();
   document.documentElement.classList.add("pronta");
   await listen(IMAGE_OPENED, openedImage);
   await openedImage();

@@ -264,3 +264,140 @@ h2 {
   word-break: break-all;
   user-select: text;
 }
+
+/* Contactos: the list by name, the form of «Adicionar contacto» and the contact chosen. */
+#os-contactos h2 {
+  font-size: 1.15rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+h4 {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 40vh;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, CanvasText 6%, transparent);
+}
+
+.lista:empty {
+  display: none;
+}
+
+.lista button {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: start;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.lista button[aria-current="true"] {
+  background: color-mix(in srgb, AccentColor 25%, transparent);
+}
+
+.lista button:focus-visible {
+  outline: 2px solid AccentColor;
+  outline-offset: -2px;
+}
+
+.lista .nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The mark of a contact verified. */
+.verificado {
+  color: AccentColor;
+  font-weight: bold;
+}
+
+.formulario,
+#contacto-escolhido {
+  align-items: stretch;
+}
+
+.formulario > button,
+#contacto-escolhido > button {
+  align-self: flex-start;
+}
+
+input[type="text"] {
+  font: inherit;
+  padding: 4px 6px;
+}
+
+/* A code is read and compared character by character. */
+input.codigo {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.9em;
+}
+
+/* The 30 digits two people compare, in person or on a call. */
+.numero {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 1.2em;
+  user-select: text;
+}
+
+.selecionavel {
+  user-select: text;
+}
+
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+button.destrutivo {
+  color: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  button.destrutivo {
+    color: #ef9a9a;
+  }
+}
+
+dialog {
+  max-width: min(440px, calc(100vw - 32px));
+  border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+  border-radius: 10px;
+  padding: 20px;
+  background: Canvas;
+  color: CanvasText;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+
+dialog .bloco {
+  align-items: stretch;
+}
+
+dialog h2 {
+  font-size: 1.1rem;
+}
+
+dialog .accoes {
+  justify-content: flex-end;
+}

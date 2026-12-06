@@ -15,13 +15,15 @@
 //! ([`drag_out`]).
 //!
 //! The identity of this PC and this account is in the system's vault, and «O meu código» shows it
-//! ([`identity`]).
+//! ([`identity`]). The contacts are in `contactos.json`, in the account's data folder
+//! ([`contacts`]).
 // Only the calls to the Windows API are unsafe: in the clipboard, the panel of «Guardar…» and the
 // drag out of the window.
 #![deny(unsafe_code)]
 
 mod clipboard;
 mod command_line;
+mod contacts;
 mod drag_out;
 mod hide_flow;
 mod hiding;
@@ -102,7 +104,9 @@ pub fn run() {
         .plugin(own_pages())
         .setup(|app| {
             // Only the instance that opens the window: a second launch never touches the vault.
-            app.manage(identity::MyIdentity::new());
+            let identity = identity::MyIdentity::new();
+            app.manage(contacts::MyContacts::new(identity.identity().clone()));
+            app.manage(identity);
             drag_out::remove_leftovers();
             open_window(app.handle())?;
             Ok(())
@@ -127,6 +131,15 @@ pub fn run() {
             identity::my_code,
             identity::create_identity,
             identity::qr,
+            contacts::contacts,
+            contacts::check_new_code,
+            contacts::add_contact,
+            contacts::rename_contact,
+            contacts::replace_code,
+            contacts::set_verified,
+            contacts::remove_contact,
+            contacts::verification_number,
+            contacts::read_qr,
         ])
         .build(tauri::generate_context!())
         .expect("HIDE could not start")

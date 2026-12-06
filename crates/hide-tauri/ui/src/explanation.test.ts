@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { explanation } from "./explanation.ts";
+import { explanation, refusal } from "./explanation.ts";
 import { tablesOf, type Catalog } from "./strings.ts";
 
 const repository = (path: string) => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
@@ -64,6 +64,21 @@ test("a HEIC photo says it has to be converted first", () => {
   const [text] = explanation("HEIC_UNSUPPORTED");
   assert.ok(text?.includes("HEIC") && text.includes("JPEG ou PNG"), text);
   assert.ok(repository("crates/hide-pc/src/cover.rs").includes(`"HEIC_UNSUPPORTED"`), "hide-pc's code");
+});
+
+// The Mac's code_explanation (sections/add_contact.rs): the name the code is saved under.
+test("a code already saved says under which name, as on the Mac", () => {
+  const add = repository("crates/hide-app/src/sections/add_contact.rs");
+  assert.ok(add.includes(`tr("Este código já está guardado como «%@».")`), "the Mac's text");
+  assert.deepEqual(refusal({ code: "DUPLICATE_CONTACT", savedAs: "Rui" }), [
+    "Este código já está guardado como «%@».",
+    "Rui",
+  ]);
+  // Without the name, as when the contacts could not be read again, the engine's text.
+  assert.deepEqual(refusal({ code: "DUPLICATE_CONTACT", savedAs: null }), [
+    "Este código já está guardado como contacto.",
+  ]);
+  assert.deepEqual(refusal({ code: "OWN_CODE", savedAs: null }), ["Este é o seu próprio código."]);
 });
 
 // A file that never reached the engine, as on the Mac, which shows INVALID_IMAGE's text.

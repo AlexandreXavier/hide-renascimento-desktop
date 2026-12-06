@@ -6,6 +6,8 @@
 // items, as on the Mac, so that a test never reads nor writes the person's identity or contacts.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +22,18 @@ export const app = path.join(
 
 /** An image of the engine's tests, written by the HIDE web. */
 export const webImage = (name: string) => path.join(repository, "crates/hide-macos/tests/fixtures/web", name);
+
+/** The code of one of the HIDE web's test identities: remetente, destinatario or terceira. */
+export function webCode(label: string): string {
+  const index = JSON.parse(readFileSync(webImage("index.json"), "utf8"));
+  return index.testIdentities[label].code;
+}
+
+/**
+ * The folder where a debug build keeps the contacts of a UI test (`<name>.json`): the system's
+ * temporary folder, never the person's data folder.
+ */
+export const testContactsFolder = path.join(tmpdir(), "hide-ui-tests");
 
 /** The identity and the contacts of the UI tests that keep neither, as on the Mac. */
 const testData = {
@@ -198,6 +212,12 @@ export class Session {
   async type(css: string, text: string) {
     const element = await this.find(css);
     await this.command("POST", `/element/${element[ELEMENT]}/value`, { text });
+  }
+
+  /** Empties a field, as selecting all of it and deleting it. */
+  async clear(css: string) {
+    const element = await this.find(css);
+    await this.command("POST", `/element/${element[ELEMENT]}/clear`, {});
   }
 
   async windows(): Promise<string[]> {

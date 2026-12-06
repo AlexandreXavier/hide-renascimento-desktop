@@ -45,6 +45,23 @@ const texts: Record<string, string> = {
 const olderVersion =
   "As imagens feitas pela HIDE 4.x só se abrem na versão anterior, que está em hideapp.uk/download.";
 
+/** Why the contacts refused a change: the engine's code, and the name a code is saved under. */
+export interface Refusal {
+  code: string;
+  savedAs: string | null;
+}
+
+/**
+ * What is wrong with a code offered to the contacts, as the key of its text and the arguments of
+ * it: the Mac's explanation, with the name a code already saved has.
+ */
+export function refusal({ code, savedAs }: Refusal): [string, ...string[]] {
+  if (code === "DUPLICATE_CONTACT" && savedAs !== null) {
+    return ["Este código já está guardado como «%@».", savedAs];
+  }
+  return [explanation(code)[0]!];
+}
+
 /**
  * The keys of the paragraphs that explain `code`, the first the Mac's. A code the engine does not
  * have, as for a file that could not be read, says that the image did not open.
