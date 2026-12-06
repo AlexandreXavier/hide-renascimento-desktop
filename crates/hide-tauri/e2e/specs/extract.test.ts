@@ -5,9 +5,7 @@
 // and Ctrl+O open.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { app, Driver, eventually, testEnvironment, webImage, type Session } from "../support/webdriver.ts";
+import { Driver, eventually, openWith, webImage, type Session } from "../support/webdriver.ts";
 
 /** What the window shows: the section chosen, and Extrair's image, explanation and message. */
 interface Shown {
@@ -46,30 +44,22 @@ after(async () => {
   await driver?.stop();
 });
 
-/** A second launch of the app with `image` on its command line, as «Abrir com» makes it. */
-async function openWith(image: string) {
-  const second = spawn(app, [webImage(image)], { env: testEnvironment(), stdio: "inherit" });
-  const [code] = await once(second, "exit");
-  assert.equal(code, 0, "the second launch hands its command line over and exits");
-}
-
-/**
- * The app launched with `image` on its command line, until `done` is over. msedgedriver puts "--"
- * before every argument it is given for the app, so on Windows the app is launched first and the
- * image opened by a second launch, which the first takes as its own command line.
- */
+/** The app launched with `image` on its command line, until `done` is over. */
 async function opening(image: string, done: (session: Session) => Promise<void>) {
-  const windows = process.platform === "win32";
-  const session = await driver.launch(windows ? [] : [webImage(image)]);
+  const session = await driver.launchWith(webImage(image));
   try {
-    if (windows) await openWith(image);
     await done(session);
   } finally {
     await session.close();
   }
 }
 
-const explained = (session: Session) => eventually(() => shown(session), (s) => s.status.length > 0 && s.status[0] !== "A extrair…");
+/** Extrair's own words before an image, and while one is read: neither explains anything. */
+const WAITING = ["Escolha uma imagem para ver a mensagem que ela traz.", "A extrair…"];
+
+/** What the window shows once it explains why an image gives no message. */
+const explained = (session: Session) =>
+  eventually(() => shown(session), (s) => s.status.length > 0 && !WAITING.includes(s.status[0]!));
 
 test("an open message from the HIDE web is shown exactly, beside its image", async () => {
   await opening("aberta.png", async (session) => {
@@ -130,7 +120,7 @@ test("an image opened with the app already open goes to the window there, in Ext
     await session.click("#separador-contactos");
     assert.equal((await shown(session)).section, "separador-contactos");
 
-    await openWith("aberta.png");
+    await openWith(webImage("aberta.png"));
 
     const window = await eventually(() => shown(session), (s) => s.message !== null);
     assert.equal(window.message, "Mensagem aberta — ação, coração 🌿\nsegunda linha");

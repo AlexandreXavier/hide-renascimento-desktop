@@ -105,23 +105,6 @@ jobs:
           $wrapper = "$env:RUNNER_TEMP\msedgedriver-log.cmd"
           "@`"$folder\msedgedriver.exe`" --verbose `"--log-path=$env:RUNNER_TEMP\msedgedriver.log`" %*" | Out-File -Encoding ascii $wrapper
           "HIDE_E2E_NATIVE_DRIVER=$wrapper" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-      # Whether the app starts at all, and opens the WebView2 to a debugger, outside WebDriver.
-      - if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
-          $env:TAURI_WEBVIEW_AUTOMATION = "true"
-          $env:HIDE_UI_TEST_IDENTITY = "ui-test-sem-identidade"
-          $env:HIDE_UI_TEST_CONTACTS = "ui-test-sem-contactos"
-          $app = Start-Process target\debug\hide-tauri.exe -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\app.out" -RedirectStandardError "$env:RUNNER_TEMP\app.err"
-          Start-Sleep 20
-          try { (Invoke-WebRequest http://127.0.0.1:9222/json/version -UseBasicParsing).Content } catch { "no debugger: $_" }
-          Get-Process | Where-Object { $_.Name -match 'hide|msedgewebview2' } | Format-Table Name, Id -AutoSize
-          "exited: $($app.HasExited) $($app.ExitCode)"
-          Get-Content "$env:RUNNER_TEMP\app.out", "$env:RUNNER_TEMP\app.err"
-          Get-ChildItem "$env:LOCALAPPDATA\uk.hideapp.hide" -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object -First 20 FullName
-          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
       - if: runner.os == 'Windows'
         run: npm test
         working-directory: crates/hide-tauri/e2e

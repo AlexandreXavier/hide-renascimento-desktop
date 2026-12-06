@@ -93,8 +93,38 @@ export class Driver {
     await appClosed();
     const capabilities = { alwaysMatch: { "tauri:options": { application: app, args } } };
     const { sessionId } = await request("POST", `http://127.0.0.1:${PORT}/session`, { capabilities });
-    return new Session(`http://127.0.0.1:${PORT}/session/${sessionId}`);
+    const session = new Session(`http://127.0.0.1:${PORT}/session/${sessionId}`);
+    // msedgedriver may answer before the page has loaded; the window is shown once it is ready.
+    await eventually(
+      () => session.execute<boolean>(`return document.documentElement.classList.contains("pronta");`).catch(() => false),
+      (ready) => ready,
+    );
+    return session;
   }
+
+  /**
+   * Launches the app with `image` on its command line, as «Abrir com» does. msedgedriver puts "--"
+   * before every argument it is given for the app, so on Windows the app is launched first and the
+   * image opened by a second launch, which hands its command line over to the first.
+   */
+  async launchWith(image: string): Promise<Session> {
+    if (process.platform !== "win32") return this.launch([image]);
+    const session = await this.launch();
+    try {
+      await openWith(image);
+    } catch (error) {
+      await session.close();
+      throw error;
+    }
+    return session;
+  }
+}
+
+/** A second launch of the app with `image` on its command line: it hands it over, and exits. */
+export async function openWith(image: string) {
+  const second = spawn(app, [image], { env: testEnvironment(), stdio: "inherit" });
+  const [code] = await once(second, "exit");
+  if (code !== 0) throw new Error(`the second launch exited with ${code}`);
 }
 
 function appRunning(): boolean {

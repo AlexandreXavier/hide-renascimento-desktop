@@ -26,7 +26,7 @@ interface Shown {
 async function shownIn(system: string): Promise<Shown> {
   const driver = await Driver.start({ HIDE_UI_TEST_LANGUAGE: system });
   try {
-    const session = await driver.launch([webImage("sem-mensagem.png")]);
+    const session = await driver.launchWith(webImage("sem-mensagem.png"));
     try {
       return await eventually(
         () =>
