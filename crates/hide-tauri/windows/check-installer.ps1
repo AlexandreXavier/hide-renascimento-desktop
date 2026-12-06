@@ -1,0 +1,130 @@
+# The setup.exe of HIDE para Windows, installed, updated and uninstalled on this Windows, beside a
+# HIDE 4.x faked as electron-builder installs it: its shortcuts, its uninstall entry and a choice
+# of app for PNG. The release workflow runs it on windows-latest (ticket #34).
+#
+#   pwsh -NoProfile -File crates/hide-tauri/windows/check-installer.ps1 SETUP.EXE IMAGE.PNG VERSION
+#
+# Fails at the first thing that is not as it should be.
+param(
+  [Parameter(Mandatory)][string] $Setup,
+  [Parameter(Mandatory)][string] $Image,
+  [Parameter(Mandatory)][string] $Version
+)
+$ErrorActionPreference = 'Stop'
+
+function Check([bool] $ok, [string] $what) {
+  if (-not $ok) { throw "FAILED: $what" }
+  Write-Host "ok: $what"
+}
+
+$shell = New-Object -ComObject WScript.Shell
+function Target([string] $shortcut) { $shell.CreateShortcut($shortcut).TargetPath }
+function Same([string] $a, [string] $b) { [string]::Equals($a, $b, 'OrdinalIgnoreCase') }
+
+$programs = [Environment]::GetFolderPath('Programs')
+$desktop = [Environment]::GetFolderPath('Desktop')
+$folder = Join-Path $env:LOCALAPPDATA 'HIDE'
+$exe = Join-Path $folder 'HIDE.exe'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HIDE'
+$classes = 'HKCU:\Software\Classes'
+$progId = 'uk.hideapp.hide.imagem'
+$extensions = '.png', '.jpg', '.jpeg'
+$contacts = Join-Path $env:APPDATA 'HIDE\contactos.json'
+$identity = 'uk.hideapp.hide.identidade/v1'
+
+# HIDE 4.x, as electron-builder installs it for one user, and the person's own choice for PNG.
+$old = Join-Path $env:LOCALAPPDATA 'Programs\HIDE\HIDE.exe'
+New-Item -ItemType Directory -Force (Split-Path $old) | Out-Null
+Copy-Item "$env:WINDIR\System32\notepad.exe" $old
+foreach ($place in $programs, $desktop) {
+  $link = $shell.CreateShortcut((Join-Path $place 'HIDE.lnk'))
+  $link.TargetPath = $old
+  $link.Save()
+}
+$oldKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\0b9e6a4e-hide-4x'
+New-Item -Force $oldKey | Out-Null
+Set-ItemProperty $oldKey DisplayName 'HIDE 4.1.1'
+New-Item -Force "$classes\.png" | Out-Null
+Set-Item "$classes\.png" 'hide4.test.png'
+$jpgDefault = (Get-Item "$classes\.jpg" -ErrorAction SilentlyContinue)?.GetValue('')
+
+# An identity and contacts of HIDE 6.0, as if a version were already in use.
+New-Item -ItemType Directory -Force (Split-Path $contacts) | Out-Null
+Set-Content -NoNewline $contacts '{"contactos":[{"nome":"Ana"}]}'
+cmdkey "/generic:$identity" /user:v1 /pass:chave-de-teste | Out-Null
+
+function Install([string] $what) {
+  $process = Start-Process $Setup -ArgumentList '/S' -Wait -PassThru
+  Check ($process.ExitCode -eq 0) "$what exits 0"
+}
+
+function Kept([string] $after) {
+  Check ((Get-Content -Raw $contacts) -eq '{"contactos":[{"nome":"Ana"}]}') "the contacts are kept $after"
+  Check ((cmdkey "/list:$identity" | Out-String) -match [regex]::Escape($identity)) "the identity is kept $after"
+  foreach ($place in $programs, $desktop) {
+    Check (Same (Target (Join-Path $place 'HIDE.lnk')) $old) "HIDE 4.x's HIDE.lnk in $place is its own $after"
+  }
+  Check (Test-Path $old) "HIDE 4.x is still installed $after"
+  Check (Test-Path $oldKey) "HIDE 4.x is still in Apps $after"
+  Check ((Get-Item "$classes\.png").GetValue('') -eq 'hide4.test.png') "the app chosen for PNG is the person's $after"
+  Check ((Get-Item "$classes\.jpg" -ErrorAction SilentlyContinue)?.GetValue('') -eq $jpgDefault) "the app for JPEG is unchanged $after"
+  foreach ($extension in $extensions) {
+    Check (-not (Test-Path "$classes\$extension\UserChoice")) "no choice of app is made for $extension $after"
+  }
+}
+
+# Per user: the setup.exe asks for no administrator.
+$manifest = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Setup))
+Check ($manifest -match 'requestedExecutionLevel\s+level="asInvoker"') 'the setup.exe runs as the person, without administrator'
+
+Install 'the installation'
+Check (Test-Path $exe) "HIDE.exe is in $folder"
+Check (Test-Path (Join-Path $folder 'uninstall.exe')) 'the uninstaller is beside it'
+$info = (Get-Item $exe).VersionInfo
+Check ($info.FileDescription -eq 'HIDE') "HIDE.exe is described as HIDE ($($info.FileDescription))"
+Check ($info.ProductVersion -like "$Version*") "HIDE.exe is version $Version ($($info.ProductVersion))"
+$entry = Get-ItemProperty $uninstallKey
+Check ($entry.DisplayName -eq 'HIDE' -and $entry.DisplayVersion -eq $Version) "Apps lists HIDE $Version"
+
+foreach ($place in $programs, $desktop) {
+  $shortcut = Join-Path $place 'HIDE para Windows.lnk'
+  Check ((Test-Path $shortcut) -and (Same (Target $shortcut) $exe)) "«HIDE para Windows» in $place opens HIDE.exe"
+}
+Check (@(Get-ChildItem $programs -Recurse -Filter *.lnk | Where-Object { Same (Target $_.FullName) $exe }).Count -eq 1) 'the Start menu has one shortcut to HIDE 6'
+
+$command = (Get-Item "$classes\$progId\shell\open\command").GetValue('')
+Check ($command -eq "`"$exe`" `"%1`"") "the ProgID opens the image with HIDE.exe ($command)"
+foreach ($extension in $extensions) {
+  $listed = (Get-Item "$classes\$extension\OpenWithProgids" -ErrorAction SilentlyContinue)?.GetValueNames()
+  Check ($listed -contains $progId) "«Abrir com» offers HIDE for $extension"
+}
+Kept 'after installing'
+
+# «Abrir com» runs the ProgID's command: the app starts with the image and stays open.
+$app = Start-Process $exe -ArgumentList "`"$Image`"" -PassThru
+Start-Sleep -Seconds 8
+Check (-not $app.HasExited) 'HIDE.exe starts with an image and stays open'
+Stop-Process -Id $app.Id -Force
+Start-Sleep -Seconds 2
+
+Install 'an installation over the one there'
+Check (Test-Path $exe) 'HIDE.exe is still there after updating'
+Check (@(Get-ChildItem $programs -Recurse -Filter *.lnk | Where-Object { Same (Target $_.FullName) $exe }).Count -eq 1) 'still one shortcut after updating'
+Kept 'after updating'
+
+# The uninstaller copies itself elsewhere and returns at once: wait until the app is gone.
+Start-Process (Join-Path $folder 'uninstall.exe') -ArgumentList '/S' -Wait
+for ($i = 0; $i -lt 60 -and (Test-Path $exe); $i++) { Start-Sleep -Seconds 1 }
+for ($i = 0; $i -lt 30 -and (Test-Path $uninstallKey); $i++) { Start-Sleep -Seconds 1 }
+Check (-not (Test-Path $exe)) 'uninstalling removes HIDE.exe'
+Check (-not (Test-Path $uninstallKey)) 'uninstalling removes HIDE from Apps'
+foreach ($place in $programs, $desktop) {
+  Check (-not (Test-Path (Join-Path $place 'HIDE para Windows.lnk'))) "uninstalling removes «HIDE para Windows» from $place"
+}
+Check (-not (Test-Path "$classes\$progId")) 'uninstalling removes the ProgID'
+foreach ($extension in $extensions) {
+  $listed = (Get-Item "$classes\$extension\OpenWithProgids" -ErrorAction SilentlyContinue)?.GetValueNames()
+  Check (-not ($listed -contains $progId)) "uninstalling takes HIDE out of «Abrir com» for $extension"
+}
+Kept 'after uninstalling'
+Write-Host 'the installer of HIDE para Windows is as it should be'

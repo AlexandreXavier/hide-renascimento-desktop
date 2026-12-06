@@ -1,0 +1,64 @@
+# Releasing HIDE para Windows and HIDE para Linux
+
+From a tag to the /download of the site. The installers are built and checked by GitHub Actions; the person who releases checks what no runner can, then sends them to the site's private Vercel Blob with a script. HIDE para Windows and HIDE para Linux are numbered apart from the Mac, from 6.0.0 (ADR-0006).
+
+## What is built
+
+| Installer | System | Key in the Vercel Blob | Content type |
+| --- | --- | --- | --- |
+| `HIDE_<version>_x64-setup.exe` | Windows 10 and 11, x64 | `desktop/windows/HIDE_<version>_x64-setup.exe` | `application/vnd.microsoft.portable-executable` |
+| `hide_<version>_amd64.deb` | Ubuntu 22.04+, Debian 12+ | `desktop/linux/hide_<version>_amd64.deb` | `application/vnd.debian.binary-package` |
+| `HIDE-<version>-1.x86_64.rpm` | Fedora 38+ | `desktop/linux/HIDE-<version>-1.x86_64.rpm` | `application/x-rpm` |
+
+The keys follow those of HIDE 4.x in `src/lib/release.ts` of `hide-site` (`desktop/windows/…`, `desktop/linux/…`) and are the names Tauri gives the files, which differ from 4.x's: the site's ticket (#37) points its new artifacts at them. The Blob is private: the /download serves a file only to someone who bought HIDE (ADR-0009).
+
+- **Windows:** an NSIS installer for one user, with no administrator, in `%LOCALAPPDATA%\HIDE\HIDE.exe`. If the WebView2 is missing (a rare Windows 10), the installer downloads Microsoft's bootstrapper and installs it, which needs the internet once; nothing of Microsoft's is bundled. The Start menu and the desktop get «HIDE para Windows», so that HIDE 4.x keeps its `HIDE.lnk`. «Abrir com» offers HIDE for PNG and JPEG through a ProgID of its own (`uk.hideapp.hide.imagem`) in `OpenWithProgids`, never as the default app. Apps lists it as «HIDE», next to 4.x's «HIDE». This is `crates/hide-tauri/tauri.windows.conf.json` and the NSIS hooks in `crates/hide-tauri/windows/hooks.nsh`.
+- **Linux:** the package `hide`, with the app in `/usr/bin/hide-tauri` and `HIDE.desktop`, which declares `image/png` and `image/jpeg` for «Abrir com» and makes HIDE the default for neither. It depends on WebKitGTK 4.1, GTK 3 and libsecret, which the package manager brings. HIDE 4.x's package is `hide-whatsapp-desktop`, with `/usr/bin/hide`: the two coexist. Built on Ubuntu 22.04, for the glibc the newer distributions also serve. No AppImage (ADR-0006). This is `crates/hide-tauri/tauri.linux.conf.json`.
+- **Both:** identifier `uk.hideapp.hide`, name «HIDE». Updating installs over the version there. The identity (the Credential Manager or the Secret Service) and the contacts (`%APPDATA%\HIDE\contactos.json`, `~/.local/share/hide/contactos.json`) are outside what the installers write, so updating and uninstalling keep them.
+
+## The release workflow
+
+`.github/workflows/release-pc.yml`, on GitHub Actions:
+
+1. **version** checks that `tauri.conf.json`, `crates/hide-tauri/Cargo.toml` and the tag say the same version.
+2. **windows** (windows-latest) builds the setup.exe with Tauri's CLI, signs it when it can (below), and runs `crates/hide-tauri/windows/check-installer.ps1`: beside a HIDE 4.x faked as electron-builder installs it, the setup.exe asks for no administrator, installs, offers HIDE in «Abrir com» without changing the app chosen for PNG, starts HIDE with an image, installs again over itself, and uninstalls, leaving the 4.x shortcuts, the identity and the contacts where they were.
+3. **linux** (ubuntu-22.04) builds the `.deb` and the `.rpm` and runs `crates/hide-tauri/linux/check-packages.sh`: the packages' names, versions and dependencies; the `.deb` installed, with every library found, a valid `HIDE.desktop` registered for PNG and JPEG but default for neither, HIDE started with an image, reinstalled and removed with the contacts kept; the `.rpm`'s requirements and files; and each installed in a container of Debian 12 and of the latest Fedora.
+4. **installers** puts the three in the artifact `hide-pc-<version>`, with their `SHA256SUMS`, also shown in the run's summary.
+
+A tag `pc-v<version>` runs it for a release; the artifact is kept 90 days. A push that changes the packaging, or a run from the Actions tab, runs it as a rehearsal, whose artifact is kept a week. No run publishes anything: no GitHub release, nothing on the site.
+
+## Signing the setup.exe (#35)
+
+The workflow signs only when the repository has the secret **`WINDOWS_SIGNING`**. Without it the setup.exe is built unsigned, with a warning in the run, and the hook is proved instead: a second build signs through it with a certificate made on the runner and trusted only there, and that installer is thrown away.
+
+With the secret, Tauri's `signCommand` runs `crates/hide-tauri/windows/sign.ps1` on `HIDE.exe`, the NSIS plugins, the uninstaller and the setup.exe, and the workflow refuses a setup.exe or a `HIDE.exe` whose signature Windows does not trust. What the owner provides:
+
+1. **A code-signing service or certificate** whose key lives in a cloud HSM, since a key in a file is no longer issued (CA/B Forum, June 2023). Azure Artifact Signing takes individuals only in the US and Canada, so an individual in Portugal looks at an OV or IV certificate with cloud signing (SSL.com eSigner, Certum SimplySign); a company can use Artifact Signing. No certificate avoids SmartScreen's warning on the first downloads: the reputation builds with them. Write here what the first signed setup.exe showed on Windows 11.
+2. **The secret `WINDOWS_SIGNING`** in the repository's Actions secrets: a JSON object with `"service"` and that service's credentials, for example `{"service": "<name>", …}`. Never a certificate, a key or a password in the repository.
+3. **That service's branch in `sign.ps1`**, which signs one file with SHA-256 and an RFC 3161 timestamp. Until it is written, a secret naming another service fails the build: the setup.exe is never released half-signed.
+
+`scripts/release-pc.sh` refuses a setup.exe without a signature.
+
+## Before every release
+
+What no runner can do. Use the installers of the run of the tag (`gh run download <run> -n hide-pc-<version>`).
+
+1. **The tests pass.** CI is green on the commit of the tag (`check` and `release-pc`).
+2. **Images in both directions, open and addressed,** with HIDE web, HIDE para Mac and HIDE para iPhone e iPad: hide a message on the PC and reveal it in each, and hide one in each and reveal it on the PC. At least one image through WhatsApp for Windows, which recompresses it as a JPEG. Compare the 30-digit verification number of a contact on both sides.
+3. **The virtual machines: Windows 10, Windows 11 and Ubuntu 22.04,** each clean, then with HIDE 4.x installed:
+   - Install, open HIDE, create an identity, save a contact, quit, install the same setup.exe or package again (and, from 6.0.1 on, the previous version and then this one): the identity and the contact are kept. HIDE 4.x still opens, from its own «HIDE» shortcut.
+   - On a Windows 10 without WebView2: the installer installs it (with the internet on).
+   - **Drag** an image from Explorer or the file manager, from the browser and from WhatsApp for Windows into Ocultar and Extrair, and the result out of the window.
+   - **Paste** an image copied from the browser and from a screenshot into Ocultar and Extrair, and copy the result into WhatsApp.
+   - **«Abrir com» → HIDE** on a PNG and a JPEG, with HIDE closed and with it open: the image opens in Extrair, in the window there; PNG and JPEG still open in the app they opened in before.
+   - **The screen reader:** Narrator and NVDA on Windows, Orca on Ubuntu, reading every control and image, and everything done with the keyboard alone.
+   - On Ubuntu without a Secret Service (a minimal session): open messages still hide and reveal, and «O meu código» says why there is no identity.
+   - Uninstall: HIDE and its shortcuts go, 4.x stays.
+
+## Steps
+
+1. **The version.** Set it in `crates/hide-tauri/tauri.conf.json` and `crates/hide-tauri/Cargo.toml`, on `main`.
+2. **The tag.** `git tag pc-v<version>` on that commit and `git push origin pc-v<version>`. Wait for `release-pc` to be green.
+3. **The checks above**, with the artifact of that run.
+4. **Upload.** `scripts/release-pc.sh --dry-run FOLDER` checks the three against `SHA256SUMS` and the signature, and prints each key with its size and SHA-256. Then, with the token of the Blob store of the site in `BLOB_READ_WRITE_TOKEN` (from the site's Vercel settings; never in a file of this repository) and the Vercel CLI, `scripts/release-pc.sh FOLDER` uploads them. It never replaces a key already in the store: a version on the site keeps its SHA-256. `--unsigned` accepts an unsigned setup.exe, for a test of the site before #35 only.
+5. **The site.** In `src/lib/release.ts` of `hide-site`, the new artifacts with the keys, sizes, date and SHA-256 the script printed, and HIDE 4.x as «versão anterior». Publishing the site needs the owner's OK.
