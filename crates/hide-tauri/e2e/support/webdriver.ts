@@ -37,33 +37,45 @@ export function testEnvironment(extra: Record<string, string> = {}): NodeJS.Proc
 }
 
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
-const PORT = 4444;
+/**
+ * The port of the next tauri-driver, and the next after it of its native driver. Each driver has
+ * ports of its own: the last native driver may hold its port a while after it is stopped. Each file
+ * of tests runs in a process of its own, which starts from its own ports.
+ */
+let nextPort = 4444 + (process.pid % 400) * 16;
 
 /** tauri-driver, and through it the native driver, with the environment the app inherits. */
 export class Driver {
   private readonly process: ChildProcess;
+  private readonly url: string;
 
-  private constructor(process: ChildProcess) {
+  private constructor(process: ChildProcess, port: number) {
     this.process = process;
+    this.url = `http://127.0.0.1:${port}`;
   }
 
   static async start(extra: Record<string, string> = {}): Promise<Driver> {
     // CI may name the native driver, to have it write its log.
     const native = process.env.HIDE_E2E_NATIVE_DRIVER;
-    const args = ["--port", String(PORT), ...(native ? ["--native-driver", native] : [])];
+    const port = nextPort;
+    nextPort += 2;
+    const args = [
+      ...["--port", String(port), "--native-port", String(port + 1)],
+      ...(native ? ["--native-driver", native] : []),
+    ];
     const child = spawn("tauri-driver", args, {
       env: testEnvironment(extra),
       stdio: ["ignore", "inherit", "inherit"],
     });
     let failure: Error | undefined;
     child.on("error", (error) => (failure = error));
-    const driver = new Driver(child);
+    const driver = new Driver(child, port);
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline) {
       if (failure) throw new Error(`tauri-driver did not start: ${failure.message}`);
       if (child.exitCode !== null) throw new Error(`tauri-driver exited with ${child.exitCode}`);
       try {
-        if ((await fetch(`http://127.0.0.1:${PORT}/status`)).ok) return driver;
+        if ((await fetch(`${driver.url}/status`)).ok) return driver;
       } catch {
         // Not listening yet.
       }
@@ -92,8 +104,8 @@ export class Driver {
     // line over to it, and exit.
     await appClosed();
     const capabilities = { alwaysMatch: { "tauri:options": { application: app, args } } };
-    const { sessionId } = await request("POST", `http://127.0.0.1:${PORT}/session`, { capabilities });
-    const session = new Session(`http://127.0.0.1:${PORT}/session/${sessionId}`);
+    const { sessionId } = await request("POST", `${this.url}/session`, { capabilities });
+    const session = new Session(`${this.url}/session/${sessionId}`);
     // msedgedriver may answer before the page has loaded; the window is shown once it is ready.
     await eventually(
       () => session.execute<boolean>(`return document.documentElement.classList.contains("pronta");`).catch(() => false),
