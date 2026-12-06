@@ -1,0 +1,19 @@
+{
+  "name": "hide-tauri-ui",
+  "description": "The interface of HIDE para Windows and HIDE para Linux: plain TypeScript built by Vite into dist/, which hide-tauri embeds (ADR-0006).",
+  "version": "6.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "tsc && vite build",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "7.3.8"
+  }
+}

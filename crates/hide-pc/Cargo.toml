@@ -1,0 +1,12 @@
+[package]
+name = "hide-pc"
+description = "The Windows and Linux parts of HIDE: the engine's traits implemented for the PC (ADR-0007, ADR-0008)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

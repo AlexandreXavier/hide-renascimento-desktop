@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>HIDE</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <nav class="seccoes" role="tablist" aria-label="Secções">
+      <button type="button" role="tab" id="separador-ocultar" aria-controls="ocultar" aria-selected="true" aria-keyshortcuts="Control+1">Ocultar</button>
+      <button type="button" role="tab" id="separador-extrair" aria-controls="extrair" aria-selected="false" aria-keyshortcuts="Control+2" tabindex="-1">Extrair</button>
+      <button type="button" role="tab" id="separador-contactos" aria-controls="contactos" aria-selected="false" aria-keyshortcuts="Control+3" tabindex="-1">Contactos</button>
+    </nav>
+    <main>
+      <section class="seccao" role="tabpanel" id="ocultar" aria-labelledby="separador-ocultar">
+        <div class="coluna imagem"></div>
+        <div class="coluna"></div>
+      </section>
+      <section class="seccao" role="tabpanel" id="extrair" aria-labelledby="separador-extrair" hidden>
+        <div class="coluna imagem"></div>
+        <div class="coluna"></div>
+      </section>
+      <section class="seccao" role="tabpanel" id="contactos" aria-labelledby="separador-contactos" hidden>
+        <div class="coluna"></div>
+        <div class="coluna"></div>
+      </section>
+    </main>
+  </body>
+</html>

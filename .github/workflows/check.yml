@@ -1,6 +1,7 @@
 # On every push and pull request, on Apple silicon and on Intel (the Mac of development is Intel):
 # formatting, clippy, the engine's tests and the app compiled without signing. The UI tests stay
 # local (scripts/test.sh ui): they need a signed app, and macOS minutes count ten times on a private repo.
+# The same on Windows and on Ubuntu 22.04 for HIDE para Windows and HIDE para Linux (job pc).
 name: check
 on:
   push:
@@ -22,7 +23,7 @@ jobs:
       # The same Xcode as the Mac of development; macos-15-intel would otherwise use 16.4.
       - run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - run: xcodebuild -version
-      # The toolchain of rust-toolchain.toml (1.99.1, with both macOS targets), installed explicitly.
+      # The toolchain of rust-toolchain.toml (1.99.1, with its targets), installed explicitly.
       - run: rustup toolchain install
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -34,3 +35,47 @@ jobs:
       - run: scripts/test.sh build CODE_SIGNING_ALLOWED=NO
       - if: failure()
         run: tail -200 "${TMPDIR:-/tmp}"/hide-mac-test-*.log
+
+  # HIDE para Windows and HIDE para Linux, x64 (ADR-0006): formatting, clippy, the tests of the
+  # engine, of hide-pc and of the app, the interface's own tests, and the app compiled. Linux is
+  # built on Ubuntu 22.04, whose glibc the newer distributions also serve.
+  pc:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The files as the repository has them: Git for Windows would otherwise check out CRLF.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The system's webview, linked dynamically (WebKitGTK 4.1, LGPL); Windows has WebView2.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+      - run: rustup toolchain install
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: crates/hide-tauri/ui/package-lock.json
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ matrix.runner }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      # The interface first: the app embeds ui/dist when it compiles.
+      - run: npm ci
+        working-directory: crates/hide-tauri/ui
+      - run: npm test
+        working-directory: crates/hide-tauri/ui
+      - run: npm run build
+        working-directory: crates/hide-tauri/ui
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p hide-core -p hide-pc -p hide-tauri --all-targets --locked -- -D warnings
+      - run: cargo test -p hide-core -p hide-pc -p hide-tauri --locked
+      - run: cargo build -p hide-tauri --locked
