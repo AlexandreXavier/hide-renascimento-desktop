@@ -4,7 +4,7 @@
 //
 // The app always runs with HIDE_UI_TEST_IDENTITY and HIDE_UI_TEST_CONTACTS naming `ui-test-…`
 // items, as on the Mac, so that a test never reads nor writes the person's identity or contacts.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +48,10 @@ export class Driver {
   }
 
   static async start(extra: Record<string, string> = {}): Promise<Driver> {
-    const child = spawn("tauri-driver", ["--port", String(PORT)], {
+    // CI may name the native driver, to have it write its log.
+    const native = process.env.HIDE_E2E_NATIVE_DRIVER;
+    const args = ["--port", String(PORT), ...(native ? ["--native-driver", native] : [])];
+    const child = spawn("tauri-driver", args, {
       env: testEnvironment(extra),
       stdio: ["ignore", "inherit", "inherit"],
     });
@@ -70,18 +73,41 @@ export class Driver {
     throw new Error("tauri-driver did not start");
   }
 
+  /** Stops tauri-driver and the native driver it started. */
   async stop() {
     if (this.process.exitCode !== null) return;
-    this.process.kill();
-    await once(this.process, "exit");
+    const exited = once(this.process, "exit");
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/PID", String(this.process.pid), "/T", "/F"]);
+    } else {
+      this.process.kill();
+    }
+    await exited;
+    await appClosed();
   }
 
   /** Launches the app with `args` on its command line. */
   async launch(args: string[] = []): Promise<Session> {
+    // There is one instance: a launch while the last app is still closing would hand its command
+    // line over to it, and exit.
+    await appClosed();
     const capabilities = { alwaysMatch: { "tauri:options": { application: app, args } } };
     const { sessionId } = await request("POST", `http://127.0.0.1:${PORT}/session`, { capabilities });
     return new Session(`http://127.0.0.1:${PORT}/session/${sessionId}`);
   }
+}
+
+function appRunning(): boolean {
+  if (process.platform === "win32") {
+    const list = spawnSync("tasklist", ["/FI", "IMAGENAME eq hide-tauri.exe", "/NH"], { encoding: "utf8" });
+    return list.stdout.includes("hide-tauri.exe");
+  }
+  return spawnSync("pgrep", ["-x", "hide-tauri"]).status === 0;
+}
+
+/** Waits until no instance of the app runs. */
+export async function appClosed() {
+  await eventually(async () => appRunning(), (running) => !running, 30);
 }
 
 async function request(method: string, url: string, body?: unknown): Promise<any> {
@@ -110,12 +136,15 @@ export class Session {
     return request(method, this.url + path, body);
   }
 
-  close() {
-    return this.command("DELETE", "");
+  async close() {
+    await this.command("DELETE", "");
+    await appClosed();
   }
 
   async find(css: string): Promise<Element> {
-    return this.command("POST", "/element", { using: "css selector", value: css });
+    const element = await this.command("POST", "/element", { using: "css selector", value: css });
+    if (typeof element?.[ELEMENT] !== "string") throw new Error(`${css}: ${JSON.stringify(element)}`);
+    return element;
   }
 
   async click(css: string) {

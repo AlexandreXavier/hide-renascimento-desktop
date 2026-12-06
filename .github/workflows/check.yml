@@ -95,16 +95,38 @@ jobs:
           $runtime = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
           $driver = (& "$env:EDGEWEBDRIVER\msedgedriver.exe" --version) -replace '.*?(\d+\.\d+\.\d+\.\d+).*', '$1'
           Write-Host "WebView2 $runtime, msedgedriver $driver"
+          $folder = "$env:EDGEWEBDRIVER"
           if ($runtime -and $runtime -ne $driver) {
             Invoke-WebRequest "https://msedgedriver.microsoft.com/$runtime/edgedriver_win64.zip" -OutFile edgedriver.zip
             Expand-Archive edgedriver.zip -DestinationPath "$env:RUNNER_TEMP\edgedriver"
-            "$env:RUNNER_TEMP\edgedriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-          } else {
-            "$env:EDGEWEBDRIVER" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+            $folder = "$env:RUNNER_TEMP\edgedriver"
           }
+          # tauri-driver starts msedgedriver through this, which keeps its log for a failure.
+          $wrapper = "$env:RUNNER_TEMP\msedgedriver-log.cmd"
+          "@`"$folder\msedgedriver.exe`" --verbose `"--log-path=$env:RUNNER_TEMP\msedgedriver.log`" %*" | Out-File -Encoding ascii $wrapper
+          "HIDE_E2E_NATIVE_DRIVER=$wrapper" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      # Whether the app starts at all, and opens the WebView2 to a debugger, outside WebDriver.
+      - if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
+          $env:TAURI_WEBVIEW_AUTOMATION = "true"
+          $env:HIDE_UI_TEST_IDENTITY = "ui-test-sem-identidade"
+          $env:HIDE_UI_TEST_CONTACTS = "ui-test-sem-contactos"
+          $app = Start-Process target\debug\hide-tauri.exe -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\app.out" -RedirectStandardError "$env:RUNNER_TEMP\app.err"
+          Start-Sleep 20
+          try { (Invoke-WebRequest http://127.0.0.1:9222/json/version -UseBasicParsing).Content } catch { "no debugger: $_" }
+          Get-Process | Where-Object { $_.Name -match 'hide|msedgewebview2' } | Format-Table Name, Id -AutoSize
+          "exited: $($app.HasExited) $($app.ExitCode)"
+          Get-Content "$env:RUNNER_TEMP\app.out", "$env:RUNNER_TEMP\app.err"
+          Get-ChildItem "$env:LOCALAPPDATA\uk.hideapp.hide" -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object -First 20 FullName
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
       - if: runner.os == 'Windows'
         run: npm test
         working-directory: crates/hide-tauri/e2e
+      - if: failure() && runner.os == 'Windows'
+        run: tail -150 "$RUNNER_TEMP/msedgedriver.log"
       # A session bus for the one instance of the app, and a virtual screen.
       - if: runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a --server-args="-screen 0 1280x1024x24" npm test
