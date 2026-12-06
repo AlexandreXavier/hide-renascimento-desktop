@@ -4,12 +4,15 @@ A HIDE para Windows e a HIDE para Linux, ambas x64, partilham uma única interfa
 
 Fora da App Store, a regra do ADR-0001 que exclui a LGPL deixa de ser necessária. Uma biblioteca LGPL ligada dinamicamente, como a WebKitGTK, cumpre a licença. Nas dependências que compilamos para dentro da app continuam a entrar só licenças MIT, Apache, BSD, ISC ou CC0. A (A)GPL continua excluída em todas as HIDE.
 
+O Tauri traz as tabelas Unicode dos crates ICU (`icu_*`, `zerovec`, `yoke`, `tinystr` e outros da mesma família) e do `unicode-ident`, que estão sob a licença Unicode-3.0. É permissiva, aprovada pela OSI, e só pede que se mantenha o aviso. O dono aceitou-a como exceção para esses dados, tal como o ADR-0001 aceita a Unicode-DFS-2016 do `regex-syntax`. As notas de licença da app mostram o aviso.
+
 ## Opções consideradas
 
 - **Interface nativa em cada sistema**, com Win32/WinUI no Windows e GTK4 no Linux, como o AppKit no Mac (ADR-0003). Eram duas interfaces para escrever e manter, para um público mais pequeno que o do Mac.
 - **iced ou egui**: uma só interface em Rust, mas sem aspeto nativo e com acessibilidade mais fraca.
 - **Executável estático com musl**: corre em qualquer Linux, mas não é o que o mercado espera e não serve para uma webview do sistema.
 - **O motor como biblioteca partilhada própria** (`hide-core.dll`, `libhide_core.so`) com interface C. Só compensaria se outros programas usassem o motor.
+- **Tirar as tabelas Unicode-3.0 do binário** com substitutos feitos por nós: o `urlpattern` do Tauri precisa das tabelas exatas de identificadores Unicode, e essas tabelas são elas próprias dados Unicode-3.0.
 - **Copiar a interface da HIDE web**: não é possível, porque é AGPL. Só se reaproveita o desenho.
 
 ## Consequências
