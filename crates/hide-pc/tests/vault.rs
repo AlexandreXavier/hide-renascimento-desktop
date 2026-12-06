@@ -17,7 +17,7 @@ mod support;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hide_core::{HideError, Identity, IdentityStorage, Kind};
+use hide_core::{Identity, IdentityStorage};
 use hide_pc::VaultIdentityStorage;
 
 /// A name for a test's item no other test, nor an earlier run, has used.
@@ -142,6 +142,8 @@ fn each_item_keeps_its_own_identity() {
 /// Extrair still gives open messages. An addressed one is not for this PC. Windows always has one.
 #[cfg(not(windows))]
 fn says_it_does_not_exist() {
+    use hide_core::{HideError, Kind};
+
     let storage = VaultIdentityStorage::for_ui_test(&test_name("absent")).unwrap();
     assert!(!storage.exists(), "there is no vault");
     let identity = Identity::new(storage);
