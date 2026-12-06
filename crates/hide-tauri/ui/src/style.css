@@ -69,3 +69,75 @@ main {
     grid-template-columns: 1fr;
   }
 }
+
+/* Nothing is shown until the texts are in the app's language. */
+html:not(.pronta) body {
+  visibility: hidden;
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.coluna.imagem {
+  align-items: center;
+}
+
+/* The image chosen, whole, at the size the column gives it. */
+.moldura {
+  width: 100%;
+  flex: 1;
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, CanvasText 6%, transparent);
+}
+
+.moldura img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+button {
+  font: inherit;
+}
+
+.estado p {
+  margin: 0 0 8px;
+}
+
+.estado.secundario {
+  color: color-mix(in srgb, CanvasText 60%, transparent);
+}
+
+.resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+/* The message, exactly as it was written: selectable and copied, never edited. */
+#mensagem-extraida {
+  font: inherit;
+  flex: 1;
+  min-height: 160px;
+  resize: none;
+  white-space: pre-wrap;
+}
+
+/* The file input whose panel «Escolher imagem…» and Ctrl+O open: out of sight. */
+.escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

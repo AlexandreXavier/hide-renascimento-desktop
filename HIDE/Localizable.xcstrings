@@ -487,6 +487,30 @@
         }
       }
     },
+    "As imagens feitas pela HIDE 4.x só se abrem na versão anterior, que está em hideapp.uk/download." : {
+      "comment" : "Extrair in HIDE para Windows and HIDE para Linux, after «Não foi encontrada nenhuma mensagem nesta imagem.»: HIDE 4.x is the previous version on the PC (ADR-0009)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images made by HIDE 4.x only open in the previous version, which is at hideapp.uk/download."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las imágenes hechas por HIDE 4.x solo se abren en la versión anterior, que está en hideapp.uk/download."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As imagens feitas pela HIDE 4.x só se abrem na versão anterior, que está em hideapp.uk/download."
+          }
+        }
+      }
+    },
     "As mensagens abertas não precisam de identidade." : {
       "localizations" : {
         "en" : {
@@ -2828,6 +2852,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sair da HIDE"
+          }
+        }
+      }
+    },
+    "Secções" : {
+      "comment" : "HIDE para Windows and HIDE para Linux: what a screen reader calls the tabs Ocultar, Extrair and Contactos",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sections"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secciones"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secções"
           }
         }
       }

@@ -1,9 +1,55 @@
 //! HIDE para Windows and HIDE para Linux: one window with Ocultar, Extrair and Contactos, in the
 //! system's webview (ADR-0006). The interface is in `ui/`, plain TypeScript built by Vite into
 //! `ui/dist`, which is embedded in the app: the webview loads nothing else (ADR-0009).
-#![forbid(unsafe_code)]
+//!
+//! The commands the interface calls are thin: they take the bytes of an image, call the engine
+//! with hide-pc's decoder off the interface's thread, and give back the result or the code of the
+//! error, the HIDE web's. No rule of the domain lives in the interface.
+//!
+//! An image reaches Extrair from the interface (chosen, dropped), from the clipboard
+//! ([`clipboard`]), or from a command line ([`image_on_command_line`]): there is one instance, and
+//! a second launch hands its command line to the window already open.
+// Only the calls to the Windows API, in the clipboard, are unsafe.
+#![deny(unsafe_code)]
 
-use tauri::Url;
+mod clipboard;
+mod command_line;
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+
+use hide_core::{Hide, Kind};
+use hide_pc::PcDecoder;
+use serde::Serialize;
+use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{AppHandle, Emitter, Manager, State, Url};
+
+use clipboard::{Pasted, SystemClipboard};
+pub use command_line::image_on_command_line;
+
+/// The event that tells the window an image was opened while it was open; it then asks for it with
+/// `opened_image`.
+const IMAGE_OPENED: &str = "imagem-aberta";
+
+/// What a command answers when there is no image to give: not an error to explain.
+const NO_IMAGE: &str = "NO_IMAGE";
+
+/// The engine, with the PC's decoder.
+struct Engine(Hide);
+
+/// The image last opened on a command line, until the window takes it.
+struct Opened(Mutex<Option<PathBuf>>);
+
+impl Opened {
+    fn put(&self, image: PathBuf) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(image);
+    }
+
+    fn take(&self) -> Option<PathBuf> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
 
 /// Whether `url` is one of the app's own files, the only pages the webview may show. Tauri serves
 /// them at tauri://localhost on Linux and at http://tauri.localhost on Windows.
@@ -21,8 +67,33 @@ pub fn is_own_page(url: &Url) -> bool {
 
 /// Opens the window and runs the app until it is closed.
 pub fn run() {
+    let folder = std::env::current_dir().unwrap_or_default();
+    let launched = image_on_command_line(std::env::args_os(), &folder);
     tauri::Builder::default()
+        // The first plugin: a second launch hands over its command line before anything starts.
+        .plugin(tauri_plugin_single_instance::init(
+            |app, arguments, folder| {
+                let arguments = arguments.into_iter().map(OsString::from);
+                let image = image_on_command_line(arguments, Path::new(&folder));
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+                if let Some(image) = image {
+                    app.state::<Opened>().put(image);
+                    let _ = app.emit_to("main", IMAGE_OPENED, ());
+                }
+            },
+        ))
         .plugin(own_pages())
+        .manage(Engine(Hide::new(PcDecoder)))
+        .manage(Opened(Mutex::new(launched)))
+        .invoke_handler(tauri::generate_handler![
+            languages,
+            extract,
+            opened_image,
+            pasted_image
+        ])
         .run(tauri::generate_context!())
         .expect("HIDE could not start");
 }
@@ -32,4 +103,102 @@ fn own_pages<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("own-pages")
         .on_navigation(|_, url| is_own_page(url))
         .build()
+}
+
+/// The languages the system prefers, the first first, which choose the app's. A debug build takes
+/// the one `HIDE_UI_TEST_LANGUAGE` names instead, for the UI tests: Windows has no language of its
+/// own for one program.
+#[tauri::command]
+fn languages() -> Vec<String> {
+    #[cfg(debug_assertions)]
+    if let Ok(language) = std::env::var("HIDE_UI_TEST_LANGUAGE") {
+        return vec![language];
+    }
+    sys_locale::get_locales().collect()
+}
+
+/// What Extrair shows of a message.
+#[derive(Serialize)]
+struct Message {
+    /// The text exactly as it was written.
+    text: String,
+    addressed: bool,
+}
+
+/// Extracts the message the image in the request's body carries, the file's own bytes, off the
+/// interface's thread. An error is the engine's code.
+#[tauri::command]
+async fn extract(request: Request<'_>, engine: State<'_, Engine>) -> Result<Message, String> {
+    let file = bytes(request.body()).ok_or_else(|| "INVALID_IMAGE".to_string())?;
+    let hide = engine.0.clone();
+    tauri::async_runtime::spawn_blocking(move || hide.extract(&file))
+        .await
+        .map_err(|_| "INVALID_IMAGE".to_string())?
+        .map(|message| Message {
+            text: message.text,
+            addressed: message.kind == Kind::Addressed,
+        })
+        .map_err(|error| error.code().to_string())
+}
+
+/// The bytes the interface sent. The webview's other way to the app, used when the first fails,
+/// sends them as a list of numbers.
+fn bytes(body: &InvokeBody) -> Option<Vec<u8>> {
+    match body {
+        InvokeBody::Raw(bytes) => Some(bytes.clone()),
+        InvokeBody::Json(value) => serde_json::from_value(value.clone()).ok(),
+    }
+}
+
+/// The image last opened on a command line, read from its file; `NO_IMAGE` when there is none
+/// left to take.
+#[tauri::command]
+async fn opened_image(opened: State<'_, Opened>) -> Result<Response, String> {
+    let image = opened.take().ok_or_else(|| NO_IMAGE.to_string())?;
+    read(image).await
+}
+
+/// The image on the clipboard, the original when there is one; `NO_IMAGE` when it holds none.
+#[tauri::command]
+async fn pasted_image(app: AppHandle) -> Result<Response, String> {
+    match clipboard_image(&app).await {
+        Some(Pasted::File(file)) => read(file).await,
+        Some(Pasted::Data(data)) => Ok(Response::new(data)),
+        None => Err(NO_IMAGE.to_string()),
+    }
+}
+
+/// The file itself, read off the interface's thread. One that cannot be read is an image that does
+/// not open, as on the Mac.
+async fn read(file: PathBuf) -> Result<Response, String> {
+    tauri::async_runtime::spawn_blocking(move || std::fs::read(file))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .map(Response::new)
+        .ok_or_else(|| "INVALID_IMAGE".to_string())
+}
+
+fn clipboard_now() -> Option<Pasted> {
+    SystemClipboard::open().and_then(|mut offer| clipboard::pasted(&mut offer))
+}
+
+/// GTK's clipboard is read on the main thread.
+#[cfg(target_os = "linux")]
+async fn clipboard_image(app: &AppHandle) -> Option<Pasted> {
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    app.run_on_main_thread(move || {
+        let _ = sender.try_send(clipboard_now());
+    })
+    .ok()?;
+    receiver.recv().await.flatten()
+}
+
+/// Windows's clipboard is read on any thread.
+#[cfg(not(target_os = "linux"))]
+async fn clipboard_image(_app: &AppHandle) -> Option<Pasted> {
+    tauri::async_runtime::spawn_blocking(clipboard_now)
+        .await
+        .ok()
+        .flatten()
 }

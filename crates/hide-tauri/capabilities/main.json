@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "The one window of HIDE. Each part of the app adds only the permissions it needs, never HTTP, shell, the updater, the camera or notifications (ADR-0005, ADR-0009).",
+  "description": "The one window of HIDE. Each part of the app adds only the permissions it needs, never HTTP, shell, the updater, the camera or notifications (ADR-0005, ADR-0009). Extrair listens for the images opened while the app is open.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

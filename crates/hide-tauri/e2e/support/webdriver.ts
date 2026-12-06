@@ -1,0 +1,158 @@
+// The app from the outside, through WebDriver: tauri-driver starts the debug build of hide-tauri
+// with the system's own driver (msedgedriver for WebView2, WebKitWebDriver for WebKitGTK), and
+// these few commands of the W3C protocol, on Node's fetch, drive it. No package is needed.
+//
+// The app always runs with HIDE_UI_TEST_IDENTITY and HIDE_UI_TEST_CONTACTS naming `ui-test-…`
+// items, as on the Mac, so that a test never reads nor writes the person's identity or contacts.
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repository = fileURLToPath(new URL("../../../../", import.meta.url));
+
+/** The debug build of the app: only it takes the UI tests' variables. */
+export const app = path.join(
+  process.env.CARGO_TARGET_DIR ?? path.join(repository, "target"),
+  "debug",
+  process.platform === "win32" ? "hide-tauri.exe" : "hide-tauri",
+);
+
+/** An image of the engine's tests, written by the HIDE web. */
+export const webImage = (name: string) => path.join(repository, "crates/hide-macos/tests/fixtures/web", name);
+
+/** The identity and the contacts of the UI tests that keep neither, as on the Mac. */
+const testData = {
+  HIDE_UI_TEST_IDENTITY: "ui-test-sem-identidade",
+  HIDE_UI_TEST_CONTACTS: "ui-test-sem-contactos",
+};
+
+/** The environment the app runs in: the UI tests' identity and contacts, never the person's. */
+export function testEnvironment(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const environment = { ...process.env, ...testData, ...extra };
+  for (const name of ["HIDE_UI_TEST_IDENTITY", "HIDE_UI_TEST_CONTACTS"]) {
+    if (!environment[name]?.startsWith("ui-test-")) throw new Error(`${name} must name a ui-test- item`);
+  }
+  return environment;
+}
+
+const ELEMENT = "element-6066-11e4-a23a-4613f9b0d0b5";
+const PORT = 4444;
+
+/** tauri-driver, and through it the native driver, with the environment the app inherits. */
+export class Driver {
+  private readonly process: ChildProcess;
+
+  private constructor(process: ChildProcess) {
+    this.process = process;
+  }
+
+  static async start(extra: Record<string, string> = {}): Promise<Driver> {
+    const child = spawn("tauri-driver", ["--port", String(PORT)], {
+      env: testEnvironment(extra),
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+    let failure: Error | undefined;
+    child.on("error", (error) => (failure = error));
+    const driver = new Driver(child);
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      if (failure) throw new Error(`tauri-driver did not start: ${failure.message}`);
+      if (child.exitCode !== null) throw new Error(`tauri-driver exited with ${child.exitCode}`);
+      try {
+        if ((await fetch(`http://127.0.0.1:${PORT}/status`)).ok) return driver;
+      } catch {
+        // Not listening yet.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    child.kill();
+    throw new Error("tauri-driver did not start");
+  }
+
+  async stop() {
+    if (this.process.exitCode !== null) return;
+    this.process.kill();
+    await once(this.process, "exit");
+  }
+
+  /** Launches the app with `args` on its command line. */
+  async launch(args: string[] = []): Promise<Session> {
+    const capabilities = { alwaysMatch: { "tauri:options": { application: app, args } } };
+    const { sessionId } = await request("POST", `http://127.0.0.1:${PORT}/session`, { capabilities });
+    return new Session(`http://127.0.0.1:${PORT}/session/${sessionId}`);
+  }
+}
+
+async function request(method: string, url: string, body?: unknown): Promise<any> {
+  const response = await fetch(url, {
+    method,
+    headers: { "content-type": "application/json; charset=utf-8" },
+    body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+  });
+  const { value } = (await response.json()) as { value: any };
+  if (!response.ok) throw new Error(`${method} ${url}: ${value?.error}: ${value?.message}`);
+  return value;
+}
+
+/** An element of the page, as WebDriver refers to it. */
+export type Element = { [ELEMENT]: string };
+
+/** The app, running, as one session of WebDriver. */
+export class Session {
+  private readonly url: string;
+
+  constructor(url: string) {
+    this.url = url;
+  }
+
+  private command(method: string, path: string, body?: unknown) {
+    return request(method, this.url + path, body);
+  }
+
+  close() {
+    return this.command("DELETE", "");
+  }
+
+  async find(css: string): Promise<Element> {
+    return this.command("POST", "/element", { using: "css selector", value: css });
+  }
+
+  async click(css: string) {
+    const element = await this.find(css);
+    await this.command("POST", `/element/${element[ELEMENT]}/click`, {});
+  }
+
+  /** Types `text` into an element; into a file input, it chooses the file at that path. */
+  async type(css: string, text: string) {
+    const element = await this.find(css);
+    await this.command("POST", `/element/${element[ELEMENT]}/value`, { text });
+  }
+
+  async windows(): Promise<string[]> {
+    return this.command("GET", "/window/handles");
+  }
+
+  execute<T>(script: string, ...args: unknown[]): Promise<T> {
+    return this.command("POST", "/execute/sync", { script, args });
+  }
+}
+
+/**
+ * What `read` gives once `accept` takes it, within `seconds`; else the test fails with what it
+ * gave last.
+ */
+export async function eventually<T>(
+  read: () => Promise<T>,
+  accept: (value: T) => boolean,
+  seconds = 30,
+): Promise<T> {
+  const deadline = Date.now() + seconds * 1000;
+  let last: T | undefined;
+  while (Date.now() < deadline) {
+    last = await read();
+    if (accept(last)) return last;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`never came; it was ${JSON.stringify(last)}`);
+}

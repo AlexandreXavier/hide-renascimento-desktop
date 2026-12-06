@@ -22,6 +22,22 @@ export function sectionForShortcut(key: Key): Section | undefined {
   return number === undefined ? undefined : sections[Number(number) - 1];
 }
 
+/** What the section shown does for a key: open an image (Ctrl+O) or paste one (Ctrl+V). */
+export type Command = "abrir" | "colar";
+
+/** The command Ctrl+O or Ctrl+V gives, or none. The key is the physical one, as for the sections. */
+export function commandForShortcut(key: Key): Command | undefined {
+  if (!key.ctrlKey || key.altKey || key.shiftKey || key.metaKey) return undefined;
+  switch (key.code) {
+    case "KeyO":
+      return "abrir";
+    case "KeyV":
+      return "colar";
+    default:
+      return undefined;
+  }
+}
+
 /** The section whose tab an arrow, Home or End moves to from `section`'s, or none. */
 export function sectionNextTo(section: Section, key: string): Section | undefined {
   const index = sections.indexOf(section);

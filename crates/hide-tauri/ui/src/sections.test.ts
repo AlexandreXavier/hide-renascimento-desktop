@@ -2,7 +2,7 @@
 // has them with ⌘ (here Ctrl). Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sections, sectionForShortcut, sectionNextTo } from "./sections.ts";
+import { commandForShortcut, sections, sectionForShortcut, sectionNextTo } from "./sections.ts";
 
 const key = (code: string, modifiers: Partial<Record<"ctrlKey" | "altKey" | "shiftKey" | "metaKey", boolean>> = {}) => ({
   code,
@@ -56,4 +56,17 @@ test("the arrows, Home and End move between the sections' tabs", () => {
   assert.equal(sectionNextTo("extrair", "Home"), "ocultar");
   assert.equal(sectionNextTo("extrair", "End"), "contactos");
   assert.equal(sectionNextTo("extrair", "Enter"), undefined);
+});
+
+// Ctrl+O opens an image and Ctrl+V pastes one, in the section shown, as ⌘O and ⌘V on the Mac.
+test("Ctrl+O opens and Ctrl+V pastes", () => {
+  assert.equal(commandForShortcut(key("KeyO", { ctrlKey: true })), "abrir");
+  assert.equal(commandForShortcut(key("KeyV", { ctrlKey: true })), "colar");
+});
+
+test("O and V without Ctrl, or with another modifier, are typed", () => {
+  assert.equal(commandForShortcut(key("KeyO")), undefined);
+  assert.equal(commandForShortcut(key("KeyV", { ctrlKey: true, shiftKey: true })), undefined);
+  assert.equal(commandForShortcut(key("KeyV", { ctrlKey: true, altKey: true })), undefined);
+  assert.equal(commandForShortcut(key("KeyC", { ctrlKey: true })), undefined);
 });

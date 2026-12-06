@@ -11,13 +11,22 @@ publish.workspace = true
 name = "hide_tauri"
 
 [dependencies]
+hide-core.workspace = true
+hide-pc.workspace = true
 tauri.workspace = true
+tauri-plugin-single-instance.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sys-locale.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [build-dependencies]
 tauri-build.workspace = true
-
-[dev-dependencies]
-serde_json.workspace = true
 
 [lints]
 workspace = true

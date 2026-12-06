@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-PT">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,10 +9,12 @@
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <nav class="seccoes" role="tablist" aria-label="Secções">
-      <button type="button" role="tab" id="separador-ocultar" aria-controls="ocultar" aria-selected="true" aria-keyshortcuts="Control+1">Ocultar</button>
-      <button type="button" role="tab" id="separador-extrair" aria-controls="extrair" aria-selected="false" aria-keyshortcuts="Control+2" tabindex="-1">Extrair</button>
-      <button type="button" role="tab" id="separador-contactos" aria-controls="contactos" aria-selected="false" aria-keyshortcuts="Control+3" tabindex="-1">Contactos</button>
+    <!-- The texts are the catalog's, in the app's language: data-tr gives an element's text,
+         data-tr-label its accessible name, data-tr-alt an image's description (src/text.ts). -->
+    <nav class="seccoes" role="tablist" data-tr-label="Secções">
+      <button type="button" role="tab" id="separador-ocultar" aria-controls="ocultar" aria-selected="true" aria-keyshortcuts="Control+1" data-tr="Ocultar"></button>
+      <button type="button" role="tab" id="separador-extrair" aria-controls="extrair" aria-selected="false" aria-keyshortcuts="Control+2" tabindex="-1" data-tr="Extrair"></button>
+      <button type="button" role="tab" id="separador-contactos" aria-controls="contactos" aria-selected="false" aria-keyshortcuts="Control+3" tabindex="-1" data-tr="Contactos"></button>
     </nav>
     <main>
       <section class="seccao" role="tabpanel" id="ocultar" aria-labelledby="separador-ocultar">
@@ -20,8 +22,22 @@
         <div class="coluna"></div>
       </section>
       <section class="seccao" role="tabpanel" id="extrair" aria-labelledby="separador-extrair" hidden>
-        <div class="coluna imagem"></div>
-        <div class="coluna"></div>
+        <div class="coluna imagem">
+          <div class="moldura">
+            <img id="extrair-imagem" data-tr-alt="Imagem escolhida" hidden />
+          </div>
+          <button type="button" id="extrair-escolher" aria-keyshortcuts="Control+O" data-tr="Escolher imagem…"></button>
+          <input type="file" id="extrair-ficheiro" class="escondido" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,.png,.jpg,.jpeg" />
+        </div>
+        <div class="coluna">
+          <div id="extrair-estado" class="estado" role="status" aria-live="polite"></div>
+          <div id="extrair-resultado" class="resultado" hidden>
+            <textarea id="mensagem-extraida" readonly rows="8" data-tr-label="Mensagem"></textarea>
+            <div class="accoes">
+              <button type="button" id="extrair-copiar" data-tr="Copiar"></button>
+            </div>
+          </div>
+        </div>
       </section>
       <section class="seccao" role="tabpanel" id="contactos" aria-labelledby="separador-contactos" hidden>
         <div class="coluna"></div>

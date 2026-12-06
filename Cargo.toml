@@ -193,6 +193,22 @@ tauri = { version = "=2.13.0", default-features = false, features = [
     "dbus",
 ] }
 tauri-build = { version = "=2.8.0", default-features = false, features = ["config-json"] }
+# One instance: an image opened with the app already open goes to the window there, in Extrair.
+tauri-plugin-single-instance = "=2.5.5"
+# What the interface sends and gets back.
+serde = { version = "=1.0.229", features = ["derive"] }
+# The languages the system prefers, which choose the app's: Portuguese, English or Spanish.
+sys-locale = "=0.3.2"
+# The clipboard, read for the original PNG or JPEG: GTK on Linux, as Tauri's own, and the Windows
+# API, the same versions as Tauri's.
+gtk = "=0.19.0"
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_UI_Shell",
+] }
 
 # rxing's chrono asks iana-time-zone for the Mac's time zone through CoreFoundation, which would
 # put a crate of Apple's frameworks among the portable engine's dependencies (ADR-0001). Nothing
