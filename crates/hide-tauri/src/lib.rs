@@ -14,6 +14,8 @@
 
 mod clipboard;
 mod command_line;
+mod drag_out;
+mod hide_flow;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
