@@ -140,8 +140,12 @@ test("a message is hidden in an image chosen from a file", async () => {
     assert.equal(opened.space, "Escreva a mensagem a ocultar. Cabem 2378 bytes nesta imagem.");
 
     await session.type("#mensagem-a-ocultar", MESSAGE);
-    const written = await eventually(() => shown(session), (s) => s.canHide);
-    assert.equal(written.space, `${BYTES} de 2378 bytes`, "bytes of UTF-8");
+    // Each keystroke asks the engine again: the count of the whole message is the last answer.
+    const written = await eventually(
+      () => shown(session),
+      (s) => s.space === `${BYTES} de 2378 bytes`,
+    );
+    assert.equal(written.canHide, true, "bytes of UTF-8");
 
     await session.click("#ocultar-mensagem");
     const window = await eventually(() => shown(session), (s) => s.result !== null, 60);
@@ -157,7 +161,7 @@ test("a message too long for the image says by how much, and is not hidden", asy
   await running(async (session) => {
     await chooseCover(session);
     await session.type("#mensagem-a-ocultar", "a".repeat(2380));
-    const window = await eventually(() => shown(session), (s) => s.space.includes("a mais"));
+    const window = await eventually(() => shown(session), (s) => s.space.startsWith("2380 de"));
     assert.equal(window.space, "2380 de 2378 bytes: a mensagem tem 2 a mais para esta imagem.");
     assert.equal(window.canHide, false);
   });
