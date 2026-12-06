@@ -5,4 +5,15 @@
 //! It is portable between Windows and Linux. `cfg(windows)` and `cfg(target_os = "linux")` appear
 //! only where the two systems differ, and `unsafe` only in calls to the system.
 //!
-//! Empty for now: each part arrives with its own ticket of the specification (#25).
+//! - [`PcDecoder`]: the engine's [`hide_core::ImageDecoder`], for JPEG, PNG and WebP.
+//! - [`cover`]: a cover image opened as the engine opens it, with a HEIC refused by
+//!   [`CoverError::Heic`].
+#![forbid(unsafe_code)]
+
+mod colour;
+mod cover;
+mod decoder;
+mod orientation;
+
+pub use cover::{CoverError, cover};
+pub use decoder::PcDecoder;

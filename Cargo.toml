@@ -173,6 +173,15 @@ rxing = { version = "=0.9.4", default-features = false, features = [
 # The tests read the QR of «O meu código» back with a second reader. Not in the app: part of it is
 # under ISC.
 rqrr = { version = "=0.11.0", default-features = false }
+# hide-pc: the decoders of covers on Windows and Linux, in Rust and the same on both (ADR-0007), and
+# the colour management that turns an ICC profile into sRGB.
+zune-jpeg = "=0.5.15"
+zune-core = "=0.5.4"
+png = "=0.18.1"
+image-webp = "=0.2.5"
+moxcms = "=0.9.2"
+# hide-pc's tests recompress in JPEG as a messaging app does. Not in the app.
+image = { version = "=0.25.10", default-features = false, features = ["jpeg"] }
 # hide-tauri: the app of HIDE para Windows and HIDE para Linux on the system's webview (ADR-0006),
 # where the licences of ADR-0006 apply: MIT, Apache, BSD, ISC, CC0 or Zlib in what compiles in.
 # The default features without dynamic-acl, which only serves capabilities added while the app runs.
