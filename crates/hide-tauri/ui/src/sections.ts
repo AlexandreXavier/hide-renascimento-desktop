@@ -22,10 +22,13 @@ export function sectionForShortcut(key: Key): Section | undefined {
   return number === undefined ? undefined : sections[Number(number) - 1];
 }
 
-/** What the section shown does for a key: open an image (Ctrl+O) or paste one (Ctrl+V). */
-export type Command = "abrir" | "colar";
+/**
+ * What the section shown does for a key: open an image (Ctrl+O), paste one (Ctrl+V), and, for
+ * the result of Ocultar, save it (Ctrl+S) or copy it (Ctrl+C).
+ */
+export type Command = "abrir" | "colar" | "guardar" | "copiar";
 
-/** The command Ctrl+O or Ctrl+V gives, or none. The key is the physical one, as for the sections. */
+/** The command a key with Ctrl gives, or none. The key is the physical one, as for the sections. */
 export function commandForShortcut(key: Key): Command | undefined {
   if (!key.ctrlKey || key.altKey || key.shiftKey || key.metaKey) return undefined;
   switch (key.code) {
@@ -33,6 +36,10 @@ export function commandForShortcut(key: Key): Command | undefined {
       return "abrir";
     case "KeyV":
       return "colar";
+    case "KeyS":
+      return "guardar";
+    case "KeyC":
+      return "copiar";
     default:
       return undefined;
   }

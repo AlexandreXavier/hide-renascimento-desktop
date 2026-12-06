@@ -209,6 +209,22 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_System_Ole",
     "Win32_UI_Shell",
 ] }
+# The result of Ocultar dragged out as a virtual file (OLE's IDataObject and IDropSource), and the
+# panel of «Guardar…» (IFileSaveDialog): COM, the same version as Tauri's.
+windows = { version = "=0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+] }
+# What #[implement] of those COM objects expands to.
+windows-core = "=0.62.2"
 
 # rxing's chrono asks iana-time-zone for the Mac's time zone through CoreFoundation, which would
 # put a crate of Apple's frameworks among the portable engine's dependencies (ADR-0001). Nothing

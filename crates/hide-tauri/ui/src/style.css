@@ -64,8 +64,27 @@ main {
   display: none;
 }
 
+/* A section with pages (Ocultar: the message, then the result) shows one at a time, each in the
+   two columns. */
+.seccao.com-paginas {
+  display: flex;
+  flex-direction: column;
+}
+
+.pagina {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.pagina[hidden] {
+  display: none;
+}
+
 @media (max-width: 640px) {
-  .seccao {
+  .seccao,
+  .pagina {
     grid-template-columns: 1fr;
   }
 }
@@ -130,6 +149,59 @@ button {
   min-height: 160px;
   resize: none;
   white-space: pre-wrap;
+}
+
+/* The message to hide: what is written is what is hidden. */
+#mensagem-a-ocultar {
+  font: inherit;
+  flex: 1;
+  min-height: 160px;
+  resize: none;
+}
+
+.coluna p {
+  margin: 0;
+}
+
+.secundario {
+  color: color-mix(in srgb, CanvasText 60%, transparent);
+}
+
+/* Too long for the cover, or too small a cover. */
+.secundario.excesso {
+  color: #c62828;
+}
+
+.falha {
+  color: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  .secundario.excesso,
+  .falha {
+    color: #ef9a9a;
+  }
+}
+
+.accoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.accoes.verticais {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.4em;
+}
+
+/* The result is dragged out of the window when it can be. */
+#resultado-imagem.arrastavel {
+  cursor: grab;
 }
 
 /* The file input whose panel «Escolher imagem…» and Ctrl+O open: out of sight. */

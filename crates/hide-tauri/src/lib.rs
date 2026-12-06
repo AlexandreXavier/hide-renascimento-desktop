@@ -9,13 +9,20 @@
 //! An image reaches Extrair from the interface (chosen, dropped), from the clipboard
 //! ([`clipboard`]), or from a command line ([`image_on_command_line`]): there is one instance, and
 //! a second launch hands its command line to the window already open.
-// Only the calls to the Windows API, in the clipboard, are unsafe.
+//!
+//! Ocultar's cover and result stay on this side ([`hiding`]): the result leaves the app through
+//! «Guardar…» ([`save_panel`]), «Copiar» ([`clipboard`]) or dragged out of the window
+//! ([`drag_out`]).
+// Only the calls to the Windows API are unsafe: in the clipboard, the panel of «Guardar…» and the
+// drag out of the window.
 #![deny(unsafe_code)]
 
 mod clipboard;
 mod command_line;
 mod drag_out;
 mod hide_flow;
+mod hiding;
+mod save_panel;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -25,10 +32,11 @@ use hide_core::{Hide, Kind};
 use hide_pc::PcDecoder;
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Emitter, Manager, State, Url};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Url};
 
 use clipboard::{Pasted, SystemClipboard};
 pub use command_line::image_on_command_line;
+use hiding::Ocultar;
 
 /// The event that tells the window an image was opened while it was open; it then asks for it with
 /// `opened_image`.
@@ -89,19 +97,50 @@ pub fn run() {
         ))
         .plugin(own_pages())
         .setup(|app| {
+            drag_out::remove_leftovers();
             open_window(app.handle())?;
             Ok(())
         })
         .manage(Engine(Hide::new(PcDecoder)))
         .manage(Opened(Mutex::new(launched)))
+        .manage(Ocultar::default())
         .invoke_handler(tauri::generate_handler![
             languages,
             extract,
             opened_image,
-            pasted_image
+            pasted_image,
+            hiding::hide_state,
+            hiding::open_cover,
+            hiding::hide_message,
+            hiding::result_image,
+            hiding::save_result,
+            hiding::copy_result,
+            hiding::drag_result,
+            hiding::close_result,
+            hiding::new_message,
         ])
-        .run(tauri::generate_context!())
-        .expect("HIDE could not start");
+        .build(tauri::generate_context!())
+        .expect("HIDE could not start")
+        .run(|app, event| {
+            // The copy of the result dragged out on Linux goes with the app.
+            if let RunEvent::Exit = event {
+                app.state::<Ocultar>().discard_dragged();
+            }
+        });
+}
+
+/// Runs `work` on the main thread, where the system's windows, its clipboard on Linux and its
+/// drags are, and gives back what it gave.
+async fn on_main_thread<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    app.run_on_main_thread(move || {
+        let _ = sender.try_send(work());
+    })
+    .ok()?;
+    receiver.recv().await
 }
 
 /// Opens the one window, as tauri.conf.json describes it.
@@ -220,12 +259,7 @@ fn clipboard_now() -> Option<Pasted> {
 /// GTK's clipboard is read on the main thread.
 #[cfg(target_os = "linux")]
 async fn clipboard_image(app: &AppHandle) -> Option<Pasted> {
-    let (sender, mut receiver) = tauri::async_runtime::channel(1);
-    app.run_on_main_thread(move || {
-        let _ = sender.try_send(clipboard_now());
-    })
-    .ok()?;
-    receiver.recv().await.flatten()
+    on_main_thread(app, clipboard_now).await.flatten()
 }
 
 /// Windows's clipboard is read on any thread.

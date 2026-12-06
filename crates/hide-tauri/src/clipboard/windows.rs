@@ -7,11 +7,14 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::HANDLE;
+use windows_sys::Win32::Foundation::{GlobalFree, HANDLE};
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW,
+    CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW,
+    SetClipboardData,
 };
-use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+use windows_sys::Win32::System::Memory::{
+    GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
+};
 use windows_sys::Win32::System::Ole::{CF_DIB, CF_DIBV5, CF_HDROP};
 use windows_sys::Win32::UI::Shell::DragQueryFileW;
 
@@ -71,6 +74,43 @@ impl SystemClipboard {
             self.data(unsafe { RegisterClipboardFormatW(name.as_ptr()) })
         })
     }
+}
+
+/// Puts `png` on the clipboard under the format named "PNG", and nothing else: «Copiar» of
+/// Ocultar. Browsers, the WhatsApp and the apps on WebView2 paste it as the image itself.
+pub(crate) fn put_png(png: Vec<u8>) -> bool {
+    let Some(_open) = SystemClipboard::open() else {
+        return false;
+    };
+    let name: Vec<u16> = std::ffi::OsStr::new("PNG")
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    // SAFETY: the clipboard is open while `_open` lives. The block is as long as the PNG copied
+    // into it, locked while it is; once SetClipboardData takes it, the system owns it, and it is
+    // freed here only when it did not.
+    unsafe {
+        let format = RegisterClipboardFormatW(name.as_ptr());
+        if format == 0 || EmptyClipboard() == 0 {
+            return false;
+        }
+        let block = GlobalAlloc(GMEM_MOVEABLE, png.len());
+        if block.is_null() {
+            return false;
+        }
+        let at = GlobalLock(block);
+        if at.is_null() {
+            GlobalFree(block);
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(png.as_ptr(), at.cast::<u8>(), png.len());
+        GlobalUnlock(block);
+        if SetClipboardData(format, block).is_null() {
+            GlobalFree(block);
+            return false;
+        }
+    }
+    true
 }
 
 impl Drop for SystemClipboard {

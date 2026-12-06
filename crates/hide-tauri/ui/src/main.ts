@@ -8,7 +8,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as extract from "./extract.ts";
-import { commandForShortcut, sections, sectionForShortcut, sectionNextTo, type Section } from "./sections.ts";
+import * as hide from "./hide.ts";
+import {
+  commandForShortcut,
+  sections,
+  sectionForShortcut,
+  sectionNextTo,
+  type Command,
+  type Section,
+} from "./sections.ts";
 import { speak, translatePage } from "./text.ts";
 
 /** The event of an image opened on a command line while the window is open. */
@@ -46,6 +54,44 @@ for (const section of sections) {
   });
 }
 
+/** Whether text is selected, which Ctrl+C copies. */
+function textSelected(): boolean {
+  return (document.getSelection()?.toString() ?? "") !== "";
+}
+
+/** What Ctrl+O, Ctrl+V, Ctrl+S and Ctrl+C do in Extrair. */
+function extractCommand(command: Command): boolean {
+  switch (command) {
+    case "abrir":
+      extract.chooseImage();
+      return true;
+    case "colar":
+      void extract.pasteImage();
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** What they do in Ocultar: the cover, while the message is written; the result once it is shown. */
+function hideCommand(command: Command): boolean {
+  switch (command) {
+    case "abrir":
+      hide.chooseCover();
+      return true;
+    case "colar":
+      void hide.pasteCover();
+      return true;
+    case "guardar":
+      void hide.saveResult();
+      return hide.showsResult();
+    case "copiar":
+      if (!hide.showsResult() || textSelected()) return false;
+      void hide.copyResult();
+      return true;
+  }
+}
+
 document.addEventListener("keydown", (event) => {
   const section = sectionForShortcut(event);
   if (section !== undefined) {
@@ -53,12 +99,18 @@ document.addEventListener("keydown", (event) => {
     choose(section);
     return;
   }
+  // Esc closes the result of Ocultar, as it leaves a sheet.
+  if (event.key === "Escape" && chosen === "ocultar" && hide.showsResult()) {
+    event.preventDefault();
+    void hide.closeResult();
+    return;
+  }
   const command = commandForShortcut(event);
-  if (command === "colar" && takesText(event.target)) return;
-  if (command === undefined || chosen !== "extrair") return;
-  event.preventDefault();
-  if (command === "abrir") extract.chooseImage();
-  else void extract.pasteImage();
+  if (command === undefined) return;
+  if ((command === "colar" || command === "copiar") && takesText(event.target)) return;
+  const done =
+    chosen === "extrair" ? extractCommand(command) : chosen === "ocultar" ? hideCommand(command) : false;
+  if (done) event.preventDefault();
 });
 
 // A file dropped outside a section that takes it is not opened by the webview.
@@ -74,6 +126,7 @@ async function start() {
   speak(await invoke<string[]>("languages").catch(() => []));
   translatePage();
   extract.start();
+  hide.start();
   document.documentElement.classList.add("pronta");
   await listen(IMAGE_OPENED, openedImage);
   await openedImage();

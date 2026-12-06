@@ -40,6 +40,8 @@ test("the texts are found in the sources and in the page", () => {
 
 test("every text the window shows is in the three languages", () => {
   const codes = [...file("../../../hide-core/src/error.rs").matchAll(/=> "([A-Z_]+)"/g)].map(([, code]) => code);
+  // hide-pc's own, for a HEIC cover.
+  codes.push("HEIC_UNSUPPORTED");
   const keys = new Set([...keysInSources(), ...keysInPage(), ...codes.flatMap(explanation)]);
   const missing = [...keys].filter((key) => untranslated(key).length > 0);
   assert.deepEqual(missing, [], "add to HIDE/Localizable.xcstrings");

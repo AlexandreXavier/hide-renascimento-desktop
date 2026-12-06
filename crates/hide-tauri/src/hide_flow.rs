@@ -66,7 +66,11 @@ impl From<Size> for SizeView {
 
 /// The cover as the interface shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "state", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "state",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub(crate) enum CoverView {
     None,
     Opening,
@@ -83,7 +87,11 @@ pub(crate) enum CoverView {
 
 /// The space in the cover for the message written, or what is missing to hide it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub(crate) enum Space {
     /// No cover is open yet.
     NoCover,
@@ -217,7 +225,11 @@ impl HideFlow {
     }
 
     /// The hide's answer. `false` when it was cancelled.
-    pub(crate) fn hidden(&mut self, ticket: Ticket, hidden: Result<HiddenImage, HideError>) -> bool {
+    pub(crate) fn hidden(
+        &mut self,
+        ticket: Ticket,
+        hidden: Result<HiddenImage, HideError>,
+    ) -> bool {
         if !self.is_current(ticket) || !matches!(self.stage, Stage::Hiding) {
             return false;
         }
@@ -449,7 +461,10 @@ mod tests {
             }
         );
         assert!(!too_long.can_hide);
-        assert!(flow.view(&"a".repeat(CAPACITY_640)).can_hide, "a full cover");
+        assert!(
+            flow.view(&"a".repeat(CAPACITY_640)).can_hide,
+            "a full cover"
+        );
     }
 
     #[test]
@@ -472,7 +487,10 @@ mod tests {
         let (ticket, cover) = flow.start_hiding("Olá").expect("Ocultar goes ahead");
         let hiding = flow.view("Olá");
         assert!(hiding.hiding);
-        assert!(!hiding.editable, "the message is read-only while it is hidden");
+        assert!(
+            !hiding.editable,
+            "the message is read-only while it is hidden"
+        );
         assert!(!hiding.can_hide);
 
         assert!(flow.hidden(ticket, hide().hide("Olá", &cover)));
@@ -482,7 +500,11 @@ mod tests {
         assert_eq!((result.width, result.height), (640, 480));
         assert!(!result.delivered, "it has not left the app yet");
         let png = &flow.result().unwrap().png;
-        assert_eq!(hide().extract(png).unwrap().text, "Olá", "the image gives the message back");
+        assert_eq!(
+            hide().extract(png).unwrap().text,
+            "Olá",
+            "the image gives the message back"
+        );
     }
 
     #[test]
@@ -490,7 +512,10 @@ mod tests {
         let mut flow = with_cover(640, 480);
         assert!(flow.start_hiding("").is_none());
         assert!(flow.start_hiding(&"a".repeat(CAPACITY_640 + 1)).is_none());
-        assert!(HideFlow::default().start_hiding("Olá").is_none(), "no cover");
+        assert!(
+            HideFlow::default().start_hiding("Olá").is_none(),
+            "no cover"
+        );
     }
 
     #[test]
@@ -561,9 +586,12 @@ mod tests {
     fn the_result_shown_takes_no_cover_and_leaves_only_once_shown() {
         let mut flow = with_cover(640, 480);
         flow.delivered();
-        assert!(flow.close_result() == false, "there is no result to leave");
+        assert!(!flow.close_result(), "there is no result to leave");
         hidden(&mut flow, "Olá");
-        assert!(flow.open_cover().is_none(), "no cover while the result is shown");
+        assert!(
+            flow.open_cover().is_none(),
+            "no cover while the result is shown"
+        );
         assert!(matches!(flow.view("Olá").cover, CoverView::Ready { .. }));
     }
 
@@ -573,7 +601,10 @@ mod tests {
         let first = flow.open_cover().unwrap();
         let second = flow.open_cover().unwrap();
         let late = hide_pc::cover(&hide(), &photo(640, 480)).map_err(|e| e.code());
-        assert!(!flow.cover_opened(first, late), "the first one no longer counts");
+        assert!(
+            !flow.cover_opened(first, late),
+            "the first one no longer counts"
+        );
         assert_eq!(flow.view("").cover, CoverView::Opening);
         let cover = hide_pc::cover(&hide(), &photo(320, 240)).map_err(|e| e.code());
         assert!(flow.cover_opened(second, cover));
