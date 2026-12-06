@@ -40,7 +40,31 @@
         </div>
       </section>
       <section class="seccao" role="tabpanel" id="contactos" aria-labelledby="separador-contactos" hidden>
-        <div class="coluna"></div>
+        <!-- «O meu código»: before the identity, what it is and «Criar identidade»; after, its code
+             as a QR and as a link. A Linux with no Secret Service says why there is none. -->
+        <div class="coluna" id="o-meu-codigo" role="region" aria-labelledby="titulo-do-meu-codigo">
+          <h2 id="titulo-do-meu-codigo" data-tr="O meu código"></h2>
+          <div id="sem-identidade" class="bloco" hidden>
+            <p data-tr="Para receber mensagens que só o seu dispositivo consegue extrair, crie uma identidade e partilhe o seu código."></p>
+            <p class="secundario" data-tr="A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."></p>
+            <div class="accoes">
+              <button type="button" id="criar-identidade" data-tr="Criar identidade"></button>
+            </div>
+            <div id="nota-da-identidade" class="estado" role="status" aria-live="polite"></div>
+          </div>
+          <div id="sem-cofre" class="bloco" hidden>
+            <p data-tr="Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro."></p>
+            <p class="secundario" data-tr="Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas."></p>
+          </div>
+          <div id="meu-codigo" class="bloco" hidden>
+            <img id="qr-do-meu-codigo" class="qr" data-tr-alt="O meu código em QR" />
+            <p id="ligacao-do-meu-codigo" class="ligacao"></p>
+            <div class="accoes">
+              <button type="button" id="copiar-ligacao" data-tr="Copiar ligação"></button>
+            </div>
+            <p class="secundario" data-tr="Quem abrir esta ligação pode guardar o seu código como contacto e destinar-lhe mensagens. O código não permite extrair mensagens."></p>
+          </div>
+        </div>
         <div class="coluna"></div>
       </section>
     </main>

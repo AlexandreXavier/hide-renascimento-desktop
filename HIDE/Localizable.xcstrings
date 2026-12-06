@@ -221,6 +221,30 @@
         }
       }
     },
+    "A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código." : {
+      "comment" : "«O meu código» in HIDE para Windows and HIDE para Linux, before the identity is created: it belongs to this PC and to the person's own login on it (ADR-0008)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The identity belongs to this PC and to whoever signs in to it under your name: whoever signs in under another name has their own. It does not move to another device, nor to the HIDE web, and it has no backup. If you change PCs, you create a new identity and share the new code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La identidad pertenece a este PC y a quien entra en él con tu nombre: quien entra con otro nombre tiene la suya. No pasa a otro dispositivo, ni a HIDE web, y no tiene copia de seguridad. Si cambias de PC, creas una identidad nueva y compartes el nuevo código."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."
+          }
+        }
+      }
+    },
     "A imagem é demasiado grande. O limite é de 20 MB e de 16 milhões de píxeis." : {
       "localizations" : {
         "en" : {
@@ -1327,6 +1351,30 @@
         }
       }
     },
+    "Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro." : {
+      "comment" : "«O meu código» in HIDE para Linux on a system with no Secret Service: why no identity can be created (ADR-0008). Secret Service is the name of the system's service, not translated",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PC has no Secret Service, the Linux vault where HIDE keeps the identity, so one cannot be created. HIDE never keeps the identity in a file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PC no tiene un Secret Service, la bóveda de Linux donde HIDE guarda la identidad, así que no se puede crear una. HIDE nunca guarda la identidad en un archivo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro."
+          }
+        }
+      }
+    },
     "Este QR não tem um código HIDE. Aponte para o QR em «O meu código», na app ou na HIDE web." : {
       "localizations" : {
         "en" : {
@@ -2142,6 +2190,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para"
+          }
+        }
+      }
+    },
+    "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas." : {
+      "comment" : "«O meu código» in HIDE para Linux on a system with no Secret Service, after why no identity can be created: what to install. gnome-keyring and KWallet are names of programs, not translated",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To create an identity, install gnome-keyring, or turn on KWallet's Secret Service, and sign in to the PC again. Until then, you can hide and reveal open messages."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para crear una identidad, instala gnome-keyring, o activa el Secret Service de KWallet, y vuelve a entrar en el PC. Hasta entonces, puedes ocultar y extraer mensajes abiertos."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas."
           }
         }
       }

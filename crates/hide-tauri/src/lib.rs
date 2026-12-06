@@ -9,11 +9,15 @@
 //! An image reaches Extrair from the interface (chosen, dropped), from the clipboard
 //! ([`clipboard`]), or from a command line ([`image_on_command_line`]): there is one instance, and
 //! a second launch hands its command line to the window already open.
+//!
+//! The identity of this PC and this account is in the system's vault, and «O meu código» shows it
+//! ([`identity`]).
 // Only the calls to the Windows API, in the clipboard, are unsafe.
 #![deny(unsafe_code)]
 
 mod clipboard;
 mod command_line;
+mod identity;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -87,6 +91,8 @@ pub fn run() {
         ))
         .plugin(own_pages())
         .setup(|app| {
+            // Only the instance that opens the window: a second launch never touches the vault.
+            app.manage(identity::MyIdentity::new());
             open_window(app.handle())?;
             Ok(())
         })
@@ -96,7 +102,10 @@ pub fn run() {
             languages,
             extract,
             opened_image,
-            pasted_image
+            pasted_image,
+            identity::my_code,
+            identity::create_identity,
+            identity::qr
         ])
         .run(tauri::generate_context!())
         .expect("HIDE could not start");
