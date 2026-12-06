@@ -1,0 +1,115 @@
+//! The identity of this PC and this account, one for the whole app, kept in the system's vault
+//! (ADR-0008), and «O meu código», which shows it.
+//!
+//! In a debug build, the UI tests give the app an item of their own, so they never create nor
+//! remove the person's identity: `HIDE_UI_TEST_IDENTITY=ui-test-…` names the item, and with
+//! `HIDE_UI_TEST_FORGET_IDENTITY=1` the app removes that item as it starts, as on the Mac.
+
+use hide_core::{Identity, qr_png};
+use hide_pc::VaultIdentityStorage;
+use serde::Serialize;
+use tauri::State;
+use tauri::ipc::Response;
+
+/// Pixels per module of the QR of «O meu código», as on the Mac: sharp at half that on any screen.
+const QR_SCALE: usize = 10;
+
+/// The identity, and the vault it is kept in.
+pub(crate) struct MyIdentity {
+    vault: VaultIdentityStorage,
+    identity: Identity,
+}
+
+impl MyIdentity {
+    pub(crate) fn new() -> Self {
+        let vault = storage();
+        MyIdentity {
+            identity: Identity::new(vault.clone()),
+            vault,
+        }
+    }
+}
+
+#[cfg(debug_assertions)]
+fn storage() -> VaultIdentityStorage {
+    let Ok(name) = std::env::var("HIDE_UI_TEST_IDENTITY") else {
+        return VaultIdentityStorage::new();
+    };
+    // A UI test that named any other item would use the person's identity: it is not run.
+    let storage = VaultIdentityStorage::for_ui_test(&name)
+        .unwrap_or_else(|| panic!("HIDE_UI_TEST_IDENTITY must name a ui-test- item, not {name:?}"));
+    if std::env::var_os("HIDE_UI_TEST_FORGET_IDENTITY").is_some_and(|v| v == "1")
+        && let Err(error) = storage.forget_ui_test_item()
+    {
+        eprintln!("the UI test's identity was not removed: {error}");
+    }
+    storage
+}
+
+#[cfg(not(debug_assertions))]
+fn storage() -> VaultIdentityStorage {
+    VaultIdentityStorage::new()
+}
+
+/// What «O meu código» shows.
+#[derive(Serialize)]
+pub(crate) struct MyCode {
+    /// Whether the system has a vault: a Linux with no Secret Service has none, and no identity
+    /// can be created there.
+    vault: bool,
+    /// The link of the code, `https://app.hideapp.uk/#contacto=<código>`, once there is an
+    /// identity.
+    link: Option<String>,
+}
+
+/// The code of this PC's identity, as its link; none before the identity is created. An error is
+/// the engine's code, as when the vault cannot be read.
+#[tauri::command]
+pub(crate) async fn my_code(identity: State<'_, MyIdentity>) -> Result<MyCode, String> {
+    let (vault, identity) = (identity.vault.clone(), identity.identity.clone());
+    off_the_interface(move || {
+        if !vault.exists() {
+            return Ok(MyCode {
+                vault: false,
+                link: None,
+            });
+        }
+        let code = identity.code().map_err(|error| error.code().to_string())?;
+        Ok(MyCode {
+            vault: true,
+            link: code.as_deref().map(Identity::link),
+        })
+    })
+    .await
+}
+
+/// Creates the identity, once: one that exists is kept as it is. Gives its link.
+#[tauri::command]
+pub(crate) async fn create_identity(identity: State<'_, MyIdentity>) -> Result<String, String> {
+    let identity = identity.identity.clone();
+    off_the_interface(move || {
+        identity
+            .create()
+            .map(|code| Identity::link(&code))
+            .map_err(|error| error.code().to_string())
+    })
+    .await
+}
+
+/// The QR of `text`, as a PNG: what «O meu código» shows of its link.
+#[tauri::command]
+pub(crate) fn qr(text: String) -> Result<Response, String> {
+    qr_png(&text, QR_SCALE)
+        .map(Response::new)
+        .ok_or_else(|| "INVALID_CODE".to_string())
+}
+
+/// The vault is asked off the interface's thread: D-Bus may start the Secret Service, or it may
+/// ask for the keyring's password.
+async fn off_the_interface<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|_| "IDENTITY_UNAVAILABLE".to_string())?
+}

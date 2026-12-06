@@ -55,9 +55,10 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The system's webview, linked dynamically (WebKitGTK 4.1, LGPL); Windows has WebView2. The
-      # WebDriver of WebKitGTK, and a screen of its own for the app, are the system's too.
+      # WebDriver of WebKitGTK, a screen of its own for the app, and a Secret Service for the
+      # identity (GNOME Keyring), are the system's too.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev webkit2gtk-driver xvfb
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev webkit2gtk-driver xvfb gnome-keyring
       - run: rustup toolchain install
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -79,7 +80,23 @@ jobs:
         working-directory: crates/hide-tauri/ui
       - run: cargo fmt --all --check
       - run: cargo clippy -p hide-core -p hide-pc -p hide-tauri --all-targets --locked -- -D warnings
-      - run: cargo test -p hide-core -p hide-pc -p hide-tauri --locked
+      # The identity in the vault (ADR-0008): Windows's Credential Manager is the runner's. On Linux,
+      # a session bus of the job's own, with a test Secret Service, GNOME Keyring, whose login
+      # keyring is created unlocked, so nothing asks for a password. The tests use ui-test- items.
+      - if: runner.os == 'Windows'
+        run: cargo test -p hide-core -p hide-pc -p hide-tauri --locked
+      - if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- bash -euo pipefail -c '
+            echo -n ci-keyring | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            HIDE_TEST_SECRET_SERVICE=1 cargo test -p hide-core -p hide-pc -p hide-tauri --locked
+          '
+      # And on a bus where nobody offers a Secret Service, as on a Linux without one.
+      - if: runner.os == 'Linux'
+        run: >-
+          dbus-run-session --config-file=.github/dbus/no-secret-service.conf --
+          env HIDE_TEST_NO_SECRET_SERVICE=1
+          cargo test -p hide-pc --locked --test vault without_a_secret_service
       - run: cargo build -p hide-tauri --locked
       # The app from the outside: the debug build just compiled, driven by tauri-driver (Apache-2.0
       # OR MIT, as every crate it is built from) and the system's own WebDriver.
@@ -110,7 +127,20 @@ jobs:
         working-directory: crates/hide-tauri/e2e
       - if: failure() && runner.os == 'Windows'
         run: tail -150 "$RUNNER_TEMP/msedgedriver.log"
-      # A session bus for the one instance of the app, and a virtual screen.
+      # A session bus for the one instance of the app, with a test Secret Service unlocked, and a
+      # virtual screen.
       - if: runner.os == 'Linux'
-        run: dbus-run-session -- xvfb-run -a --server-args="-screen 0 1280x1024x24" npm test
+        run: |
+          dbus-run-session -- bash -euo pipefail -c '
+            echo -n ci-keyring | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            xvfb-run -a --server-args="-screen 0 1280x1024x24" npm test
+          '
+        working-directory: crates/hide-tauri/e2e
+      # The app on a Linux without a Secret Service: no identity, and open messages still read.
+      - if: runner.os == 'Linux'
+        run: >-
+          dbus-run-session --config-file=../../../.github/dbus/no-secret-service.conf --
+          env HIDE_E2E_NO_SECRET_SERVICE=1
+          xvfb-run -a --server-args="-screen 0 1280x1024x24"
+          node --test --test-concurrency=1 specs/identity.test.ts
         working-directory: crates/hide-tauri/e2e

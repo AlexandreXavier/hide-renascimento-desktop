@@ -8,12 +8,18 @@
 //! - [`PcDecoder`]: the engine's [`hide_core::ImageDecoder`], for JPEG, PNG and WebP.
 //! - [`cover`]: a cover image opened as the engine opens it, with a HEIC refused by
 //!   [`CoverError::Heic`].
-#![forbid(unsafe_code)]
+//! - [`VaultIdentityStorage`]: the engine's [`hide_core::IdentityStorage`], in the Credential
+//!   Manager on Windows and the Secret Service on Linux; on a Linux without one, it says that it
+//!   does not exist.
+// Only the calls to the Credential Manager are unsafe.
+#![deny(unsafe_code)]
 
 mod colour;
 mod cover;
 mod decoder;
 mod orientation;
+mod vault;
 
 pub use cover::{CoverError, cover};
 pub use decoder::PcDecoder;
+pub use vault::{NoVault, VaultIdentityStorage};

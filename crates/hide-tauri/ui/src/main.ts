@@ -8,6 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as extract from "./extract.ts";
+import * as myCode from "./my-code.ts";
 import { commandForShortcut, sections, sectionForShortcut, sectionNextTo, type Section } from "./sections.ts";
 import { speak, translatePage } from "./text.ts";
 
@@ -74,6 +75,7 @@ async function start() {
   speak(await invoke<string[]>("languages").catch(() => []));
   translatePage();
   extract.start();
+  myCode.start();
   document.documentElement.classList.add("pronta");
   await listen(IMAGE_OPENED, openedImage);
   await openedImage();

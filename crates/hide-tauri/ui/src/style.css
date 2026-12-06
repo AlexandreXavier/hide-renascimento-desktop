@@ -141,3 +141,58 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.estado.erro {
+  color: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  .estado.erro {
+    color: #ff8a80;
+  }
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.bloco[hidden] {
+  display: none;
+}
+
+.bloco p {
+  margin: 0;
+}
+
+.secundario {
+  color: color-mix(in srgb, CanvasText 60%, transparent);
+}
+
+/* The QR of «O meu código», 10 pixels a module shown at half that, so it stays sharp; on white in
+   dark mode too, so a camera reads it. */
+.qr {
+  width: 245px;
+  height: 245px;
+  image-rendering: pixelated;
+  background: white;
+}
+
+.qr:not([src]) {
+  visibility: hidden;
+}
+
+/* The link of the code, in a fixed-pitch font, selectable and broken anywhere. */
+.ligacao {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.9em;
+  word-break: break-all;
+  user-select: text;
+}
