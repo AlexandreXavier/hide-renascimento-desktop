@@ -1,0 +1,22 @@
+{
+  "bundle": {
+    "targets": ["deb", "rpm"],
+    "fileAssociations": [
+      { "ext": ["png"], "mimeType": "image/png", "name": "PNG", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["jpg", "jpeg"], "mimeType": "image/jpeg", "name": "JPEG", "role": "Viewer", "rank": "Alternate" }
+    ],
+    "linux": {
+      "deb": {
+        "depends": ["libsecret-1-0"],
+        "recommends": ["gnome-keyring"],
+        "section": "graphics",
+        "priority": "optional"
+      },
+      "rpm": {
+        "depends": ["libsecret-1.so.0()(64bit)"],
+        "recommends": ["gnome-keyring"],
+        "release": "1"
+      }
+    }
+  }
+}
