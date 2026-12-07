@@ -21,6 +21,9 @@
 //! The window has menus, Ficheiro, Secções and Ajuda ([`menu`]): Ajuda opens the support page in
 //! the browser ([`help`]), and «Acerca da HIDE» shows the version and the notices of the
 //! third-party code in the app ([`about`]). It is light or dark as the system is ([`theme`]).
+//!
+//! The webview runs incognito, and keeps nothing of what the person hides or reveals on disk
+//! ([`webview_data`]).
 // Only the calls to the system's API are unsafe: on Windows, in the clipboard, the panel of
 // «Guardar…», the drag out of the window, and the browser Ajuda opens; on Linux, the statfs that
 // says whether the runtime folder is in memory.
@@ -40,6 +43,7 @@ mod save_panel;
 mod theme;
 #[cfg(debug_assertions)]
 mod ui_test;
+mod webview_data;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -120,6 +124,7 @@ pub fn run() {
             app.manage(contacts::MyContacts::new(identity.identity().clone()));
             app.manage(identity);
             drag_out::remove_leftovers();
+            webview_data::remove();
             open_window(app.handle())?;
             Ok(())
         })
@@ -171,9 +176,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("HIDE could not start")
         .run(|app, event| {
-            // The copy of the result dragged out on Linux goes with the app.
+            // The copy of the result dragged out on Linux goes with the app, and WebView2's folder.
             if let RunEvent::Exit = event {
                 app.state::<Ocultar>().discard_dragged();
+                webview_data::remove();
             }
         });
 }
@@ -196,7 +202,12 @@ async fn on_main_thread<T: Send + 'static>(
 fn open_window(app: &AppHandle) -> tauri::Result<()> {
     let config = app.config().app.windows.first().cloned();
     let config = config.expect("tauri.conf.json describes the window");
-    let mut window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+    let mut window = tauri::WebviewWindowBuilder::from_config(app, &config)?
+        .incognito(webview_data::incognito());
+    #[cfg(windows)]
+    {
+        window = window.data_directory(webview_data::folder());
+    }
     #[cfg(all(windows, debug_assertions))]
     if let Some(arguments) = webdriver_arguments() {
         window = window.additional_browser_args(&arguments);
