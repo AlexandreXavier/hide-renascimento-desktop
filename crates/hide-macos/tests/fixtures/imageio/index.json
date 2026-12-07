@@ -1,0 +1,227 @@
+{
+  "images": {
+    "descodificador/cinzento-1-bit.png": {
+      "height": 47,
+      "pixels": "descodificador-cinzento-1-bit.png.rgba.png",
+      "sha256": "70bb25ab0990a66ccfe124f0bd41d4b289cadada5c14cc29d0dba42d3b38afaf",
+      "width": 61
+    },
+    "descodificador/cinzento-16-bits.png": {
+      "height": 47,
+      "pixels": "descodificador-cinzento-16-bits.png.rgba.png",
+      "sha256": "4c42f457e746a1bef39e8c973e98bd2cb3cad984fb2980ade7be87db39cafb5d",
+      "width": 61
+    },
+    "descodificador/cinzento-4-bits.png": {
+      "height": 47,
+      "pixels": "descodificador-cinzento-4-bits.png.rgba.png",
+      "sha256": "e87976e81b3709f88f0a4cb51388c3d573c18bc2bbcdf15bc715111042ed61ee",
+      "width": 61
+    },
+    "descodificador/cinzento-alfa-16-bits.png": {
+      "height": 47,
+      "pixels": "descodificador-cinzento-alfa-16-bits.png.rgba.png",
+      "sha256": "f79952ca7a0dcdfbb3d2d0b5ec51b1f6d851cfc2b5afe45b6429de3969945565",
+      "width": 61
+    },
+    "descodificador/cinzento.jpg": {
+      "height": 80,
+      "pixels": "descodificador-cinzento.jpg.rgba.png",
+      "sha256": "3c4ab69516ac1c1f113163d329a06de68af961bb6c24ed5ac0c066b882003578",
+      "width": 120
+    },
+    "descodificador/entrelacada-rgb.png": {
+      "height": 47,
+      "pixels": "descodificador-entrelacada-rgb.png.rgba.png",
+      "sha256": "6fce37afed09ecfc0666484be59c2dd33a2f5423b66e9d9580bd2636ce5ac641",
+      "width": 61
+    },
+    "descodificador/entrelacada-rgba-16-bits.png": {
+      "height": 47,
+      "pixels": "descodificador-entrelacada-rgba-16-bits.png.rgba.png",
+      "sha256": "f48ddf5cc461a1858f0fdee2a33fb4650465163c8b3f7176427ab192c01a9ba5",
+      "width": 61
+    },
+    "descodificador/entrelacada-rgba.png": {
+      "height": 47,
+      "pixels": "descodificador-entrelacada-rgba.png.rgba.png",
+      "sha256": "1990e34897e335868b502e64bca9a7eeaebec07c4d13de477f45ab4984cedf85",
+      "width": 61
+    },
+    "descodificador/foto.jpg": {
+      "height": 80,
+      "pixels": "descodificador-foto.jpg.rgba.png",
+      "sha256": "4220dfc506a2b8d5d992913fb4a96d2628cdb8b7257267e1ad104e0603c0c897",
+      "width": 120
+    },
+    "descodificador/orientacao-2.jpg": {
+      "height": 32,
+      "pixels": "descodificador-orientacao-2.jpg.rgba.png",
+      "sha256": "31767f6fdf31ebcbfffa2607aa5251da877562780f2acb015b72d998d81723a9",
+      "width": 48
+    },
+    "descodificador/orientacao-3.jpg": {
+      "height": 32,
+      "pixels": "descodificador-orientacao-3.jpg.rgba.png",
+      "sha256": "4c91ce121920bb2881df556110e48b61dc1d1246228032a4c5d69ae03f1d6c3d",
+      "width": 48
+    },
+    "descodificador/orientacao-4.jpg": {
+      "height": 32,
+      "pixels": "descodificador-orientacao-4.jpg.rgba.png",
+      "sha256": "bf282b80d9837205fb885edd171f1f06beb887846acf4430422ecdc0322f0b78",
+      "width": 48
+    },
+    "descodificador/orientacao-5.jpg": {
+      "height": 48,
+      "pixels": "descodificador-orientacao-5.jpg.rgba.png",
+      "sha256": "bee502e05e7e44f027a127ff703ca7a9a825a3b7f435ee16eeff016a5c2ece5e",
+      "width": 32
+    },
+    "descodificador/orientacao-6.jpg": {
+      "height": 48,
+      "pixels": "descodificador-orientacao-6.jpg.rgba.png",
+      "sha256": "decad4cf9246e1a6cfb49d85254c7c589a47e04b5ab52075c7fba5dd2865aca0",
+      "width": 32
+    },
+    "descodificador/orientacao-7.jpg": {
+      "height": 48,
+      "pixels": "descodificador-orientacao-7.jpg.rgba.png",
+      "sha256": "d72f310b44e66f3540e0d5aff148063f3154dab3149485cf39fa9dd6bf6fc30d",
+      "width": 32
+    },
+    "descodificador/orientacao-8.jpg": {
+      "height": 48,
+      "pixels": "descodificador-orientacao-8.jpg.rgba.png",
+      "sha256": "95daeb5d38b9cee20b0c74ed30e99cb356328bcdbcd2cfb60b82f8bf5d0af228",
+      "width": 32
+    },
+    "descodificador/paleta-2-bits.png": {
+      "height": 47,
+      "pixels": "descodificador-paleta-2-bits.png.rgba.png",
+      "sha256": "980f00406ec3ca5fb989658c7af1a1fe0c9d169a0b3a541706c8efad334b4f1b",
+      "width": 61
+    },
+    "descodificador/paleta-transparente.png": {
+      "height": 47,
+      "pixels": "descodificador-paleta-transparente.png.rgba.png",
+      "sha256": "1129ad92c14dc8ecbcfebcec70a8e6f2f5b2706fcba16acd33fdfded68fbaf5a",
+      "width": 61
+    },
+    "descodificador/perfil-adobe-rgb.jpg": {
+      "height": 80,
+      "pixels": "descodificador-perfil-adobe-rgb.jpg.rgba.png",
+      "sha256": "330dc9bd9833a9cdfda67d6704c4be1ff3b5205aa2d67abc52baa3f1ee61d5dd",
+      "width": 120
+    },
+    "descodificador/perfil-display-p3-orientacao-6.jpg": {
+      "height": 120,
+      "pixels": "descodificador-perfil-display-p3-orientacao-6.jpg.rgba.png",
+      "sha256": "90dcc9971029dbf8ec319c49b0b507f6e6bf4784f322b23aa60805ddc998498e",
+      "width": 80
+    },
+    "descodificador/perfil-display-p3.jpg": {
+      "height": 80,
+      "pixels": "descodificador-perfil-display-p3.jpg.rgba.png",
+      "sha256": "d532c13e3235ff4800d3546756467fa17e2c3187be4e3ad8f9663ba7269e4daa",
+      "width": 120
+    },
+    "descodificador/progressiva.jpg": {
+      "height": 80,
+      "pixels": "descodificador-progressiva.jpg.rgba.png",
+      "sha256": "4220dfc506a2b8d5d992913fb4a96d2628cdb8b7257267e1ad104e0603c0c897",
+      "width": 120
+    },
+    "descodificador/rgb-16-bits.png": {
+      "height": 47,
+      "pixels": "descodificador-rgb-16-bits.png.rgba.png",
+      "sha256": "bd1543b661a49d513d568c7cc5eddc8771fba600a7a6494afecd8031fe06f47a",
+      "width": 61
+    },
+    "descodificador/rgb-cor-transparente.png": {
+      "height": 47,
+      "pixels": "descodificador-rgb-cor-transparente.png.rgba.png",
+      "sha256": "31a9666d1c4e4cfc63ae979c20aed2ba415ca4dac5458eb31d52ce16884a60d8",
+      "width": 61
+    },
+    "descodificador/rgba-16-bits.png": {
+      "height": 47,
+      "pixels": "descodificador-rgba-16-bits.png.rgba.png",
+      "sha256": "f48ddf5cc461a1858f0fdee2a33fb4650465163c8b3f7176427ab192c01a9ba5",
+      "width": 61
+    },
+    "descodificador/rgba-transparente.png": {
+      "height": 47,
+      "pixels": "descodificador-rgba-transparente.png.rgba.png",
+      "sha256": "1990e34897e335868b502e64bca9a7eeaebec07c4d13de477f45ab4984cedf85",
+      "width": 61
+    },
+    "web/aberta-alterada.png": {
+      "height": 480,
+      "pixels": null,
+      "sha256": "7856053ed662f06928451f6034a1185f02f6937f360381e8719029ec8d70bf17",
+      "width": 640
+    },
+    "web/aberta-capacidade-cheia.png": {
+      "height": 240,
+      "pixels": null,
+      "sha256": "c23d02d445e679eaee3200ee3644e7d75e4a0c8838211bf573bd8887cefa5cd6",
+      "width": 320
+    },
+    "web/aberta-dct-v1.png": {
+      "height": 192,
+      "pixels": null,
+      "sha256": "e22ef8cb5fca3b8bc40e8b36170259435d11a2dbe01210ff095d339a01a6d5ad",
+      "width": 256
+    },
+    "web/aberta-lados-nao-multiplos-de-8.png": {
+      "height": 251,
+      "pixels": null,
+      "sha256": "1f1f6aaf42ac003905f68ac66ee9a10c3d804f1e4b31d7ab0bfd2d28e881beff",
+      "width": 333
+    },
+    "web/aberta-orientacao-exif.jpg": {
+      "height": 480,
+      "pixels": "web-aberta-orientacao-exif.jpg.rgba.png",
+      "sha256": "c6e641681d375a8f61b196ec08e9e29a268886af94459c56e0855a3909f5551a",
+      "width": 640
+    },
+    "web/aberta-recomprimida.jpg": {
+      "height": 480,
+      "pixels": "web-aberta-recomprimida.jpg.rgba.png",
+      "sha256": "94974164073335786124b33900c04e5674c3c934946bb620dad58863bb48d712",
+      "width": 640
+    },
+    "web/aberta-reduzida.png": {
+      "height": 480,
+      "pixels": null,
+      "sha256": "d1ce2f57d429def0eebffe2abfe1e64813b8063351e279cac0e1dfa2b07d8ea2",
+      "width": 1280
+    },
+    "web/aberta.png": {
+      "height": 480,
+      "pixels": null,
+      "sha256": "266b1f60761f5916f43a76275534a733496e93027645e3a4d2711f6c6c9faec1",
+      "width": 640
+    },
+    "web/destinada.png": {
+      "height": 480,
+      "pixels": null,
+      "sha256": "42eaff91ace69eea6168ce8c9caa60d8765650d1bbc8b90cf2b60f3cbb09e7e2",
+      "width": 640
+    },
+    "web/palavra-passe-dct-v1.png": {
+      "height": 192,
+      "pixels": null,
+      "sha256": "4d31fb96070ba5568ef9bb11b7c97f61f30b6bf0c6515eecaf9ad6f22be11410",
+      "width": 256
+    },
+    "web/sem-mensagem.png": {
+      "height": 480,
+      "pixels": null,
+      "sha256": "d9182bc484fed1eb5dc91775884c9cdb57b15ea000b65b01b8ee2dcdcefa6ea0",
+      "width": 640
+    }
+  },
+  "macOS": "15.7.5"
+}

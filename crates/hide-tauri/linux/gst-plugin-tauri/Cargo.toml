@@ -1,0 +1,35 @@
+# Tauri's GStreamer plugin, libgsttauriasset.so, which Tauri's bundler downloads (pinned by its
+# SHA-256) and puts in the .deb and the .rpm, in /usr/lib/HIDE/gstreamer-1.0. HIDE does not use it;
+# it is here only so that scripts/notices-pc.sh can list what the plugin compiles in.
+#
+# The manifest and Cargo.lock are those of tauri-apps/tauri-gstreamer-plugin at the tag
+# gst-plugin-tauri-v0.0.2, whose release holds the binary: never built here. Changed: this comment,
+# the [workspace] below, which keeps it out of HIDE's workspace, its release profile left out,
+# src/lib.rs left empty, and in Cargo.lock the plugin's own version, which the tag left at 0.0.1.
+[package]
+name = "gst-plugin-tauri"
+version = "0.0.2"
+authors = ["Tauri Programme within The Commons Conservancy"]
+license = "MIT OR Apache-2.0"
+edition = "2024"
+repository = "https://github.com/tauri-apps/tauri-gstreamer-plugin"
+description = "Gstreamer plugin for Tauri's asset protocol"
+
+[workspace]
+
+[dependencies]
+gstreamer = "0.25"
+gstreamer-base = "0.25"
+percent-encoding = "2.3.2"
+
+[lib]
+name = "gsttauriasset"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[build-dependencies]
+gst-plugin-version-helper = "0.8.4"
+
+[dev-dependencies]
+gstreamer-check = "0.25"
+gstreamer-audio = "0.25"

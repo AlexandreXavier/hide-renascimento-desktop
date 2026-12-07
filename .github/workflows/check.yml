@@ -1,6 +1,7 @@
 # On every push and pull request, on Apple silicon and on Intel (the Mac of development is Intel):
 # formatting, clippy, the engine's tests and the app compiled without signing. The UI tests stay
 # local (scripts/test.sh ui): they need a signed app, and macOS minutes count ten times on a private repo.
+# The same on Windows and on Ubuntu 22.04 for HIDE para Windows and HIDE para Linux (job pc).
 name: check
 on:
   push:
@@ -14,7 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-15-intel]
+        # Apple silicon and Intel. macos-15 rather than macos-26: the macOS 26 arm64 runners were too
+        # scarce to be picked up, and macos-15 has the same Xcode 26.3, selected below.
+        runner: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -22,7 +25,7 @@ jobs:
       # The same Xcode as the Mac of development; macos-15-intel would otherwise use 16.4.
       - run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - run: xcodebuild -version
-      # The toolchain of rust-toolchain.toml (1.99.1, with both macOS targets), installed explicitly.
+      # The toolchain of rust-toolchain.toml (1.99.1, with its targets), installed explicitly.
       - run: rustup toolchain install
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -34,3 +37,112 @@ jobs:
       - run: scripts/test.sh build CODE_SIGNING_ALLOWED=NO
       - if: failure()
         run: tail -200 "${TMPDIR:-/tmp}"/hide-mac-test-*.log
+
+  # HIDE para Windows and HIDE para Linux, x64 (ADR-0006): formatting, clippy, the tests of the
+  # engine, of hide-pc and of the app, the interface's own tests, the app compiled, and the app
+  # tested from the outside through WebDriver (tauri-driver). Linux is built on Ubuntu 22.04, whose
+  # glibc the newer distributions also serve.
+  pc:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The files as the repository has them: Git for Windows would otherwise check out CRLF.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The system's webview, linked dynamically (WebKitGTK 4.1, LGPL); Windows has WebView2. The
+      # WebDriver of WebKitGTK, a screen of its own for the app, and a Secret Service for the
+      # identity (GNOME Keyring), are the system's too.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev webkit2gtk-driver xvfb gnome-keyring
+      - run: rustup toolchain install
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: crates/hide-tauri/ui/package-lock.json
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ matrix.runner }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      # The interface first: the app embeds ui/dist when it compiles.
+      - run: npm ci
+        working-directory: crates/hide-tauri/ui
+      - run: npm test
+        working-directory: crates/hide-tauri/ui
+      - run: npm run build
+        working-directory: crates/hide-tauri/ui
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p hide-core -p hide-pc -p hide-tauri --all-targets --locked -- -D warnings
+      # The identity in the vault (ADR-0008): Windows's Credential Manager is the runner's. On Linux,
+      # a session bus of the job's own, with a test Secret Service, GNOME Keyring, whose login
+      # keyring is created unlocked, so nothing asks for a password. The tests use ui-test- items.
+      - if: runner.os == 'Windows'
+        run: cargo test -p hide-core -p hide-pc -p hide-tauri --locked
+      - if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- bash -euo pipefail -c '
+            echo -n ci-keyring | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            HIDE_TEST_SECRET_SERVICE=1 cargo test -p hide-core -p hide-pc -p hide-tauri --locked
+          '
+      # And on a bus where nobody offers a Secret Service, as on a Linux without one.
+      - if: runner.os == 'Linux'
+        run: >-
+          dbus-run-session --config-file=.github/dbus/no-secret-service.conf --
+          env HIDE_TEST_NO_SECRET_SERVICE=1
+          cargo test -p hide-pc --locked --test vault without_a_secret_service
+      - run: cargo build -p hide-tauri --locked
+      # The app from the outside: the debug build just compiled, driven by tauri-driver (Apache-2.0
+      # OR MIT, as every crate it is built from) and the system's own WebDriver.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cargo/bin/tauri-driver*
+          key: tauri-driver-2.2.0-${{ matrix.runner }}
+      - run: command -v tauri-driver || cargo install tauri-driver --version 2.2.0 --locked
+      # msedgedriver must be the version of the WebView2 runtime, or the session never starts.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $runtime = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
+          $driver = (& "$env:EDGEWEBDRIVER\msedgedriver.exe" --version) -replace '.*?(\d+\.\d+\.\d+\.\d+).*', '$1'
+          Write-Host "WebView2 $runtime, msedgedriver $driver"
+          $folder = "$env:EDGEWEBDRIVER"
+          if ($runtime -and $runtime -ne $driver) {
+            Invoke-WebRequest "https://msedgedriver.microsoft.com/$runtime/edgedriver_win64.zip" -OutFile edgedriver.zip
+            Expand-Archive edgedriver.zip -DestinationPath "$env:RUNNER_TEMP\edgedriver"
+            $folder = "$env:RUNNER_TEMP\edgedriver"
+          }
+          # tauri-driver starts msedgedriver through this, which keeps its log for a failure.
+          $wrapper = "$env:RUNNER_TEMP\msedgedriver-log.cmd"
+          "@`"$folder\msedgedriver.exe`" --verbose `"--log-path=$env:RUNNER_TEMP\msedgedriver.log`" %*" | Out-File -Encoding ascii $wrapper
+          "HIDE_E2E_NATIVE_DRIVER=$wrapper" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - if: runner.os == 'Windows'
+        run: npm test
+        working-directory: crates/hide-tauri/e2e
+      - if: failure() && runner.os == 'Windows'
+        run: tail -150 "$RUNNER_TEMP/msedgedriver.log"
+      # A session bus for the one instance of the app, with a test Secret Service unlocked, and a
+      # virtual screen.
+      - if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- bash -euo pipefail -c '
+            echo -n ci-keyring | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            xvfb-run -a --server-args="-screen 0 1280x1024x24" npm test
+          '
+        working-directory: crates/hide-tauri/e2e
+      # The app on a Linux without a Secret Service: no identity, and open messages still read.
+      - if: runner.os == 'Linux'
+        run: >-
+          dbus-run-session --config-file=../../../.github/dbus/no-secret-service.conf --
+          env HIDE_E2E_NO_SECRET_SERVICE=1
+          xvfb-run -a --server-args="-screen 0 1280x1024x24"
+          node --test --test-concurrency=1 specs/identity.test.ts
+        working-directory: crates/hide-tauri/e2e

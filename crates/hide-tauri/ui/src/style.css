@@ -1,0 +1,465 @@
+/* The colours follow the system's light or dark mode (color-scheme), with the system's font. */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  font-size: 14px;
+  background: Canvas;
+  color: CanvasText;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* What is hidden is not shown, whatever layout its class gives it: otherwise it stays on screen,
+   and in the order of Tab. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.seccoes {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px;
+  border-bottom: 1px solid color-mix(in srgb, CanvasText 15%, transparent);
+}
+
+.seccoes [role="tab"] {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 16px;
+  cursor: default;
+}
+
+.seccoes [role="tab"][aria-selected="true"] {
+  background: color-mix(in srgb, CanvasText 12%, transparent);
+}
+
+.seccoes [role="tab"]:focus-visible {
+  outline: 2px solid AccentColor;
+  outline-offset: 1px;
+}
+
+main {
+  flex: 1;
+  display: flex;
+}
+
+/* Two columns, as on the Mac: the image on one side, the rest on the other; one under the other
+   when the window is narrow. */
+.seccao {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 16px;
+}
+
+.seccao[hidden] {
+  display: none;
+}
+
+/* A section with pages (Ocultar: the message, then the result) shows one at a time, each in the
+   two columns. */
+.seccao.com-paginas {
+  display: flex;
+  flex-direction: column;
+}
+
+.pagina {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.pagina[hidden] {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .seccao,
+  .pagina {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Nothing is shown until the texts are in the app's language. */
+html:not(.pronta) body {
+  visibility: hidden;
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.coluna.imagem {
+  align-items: center;
+}
+
+/* The image chosen, whole, at the size the column gives it. */
+.moldura {
+  width: 100%;
+  flex: 1;
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, CanvasText 6%, transparent);
+}
+
+.moldura img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+button {
+  font: inherit;
+}
+
+.estado p {
+  margin: 0 0 8px;
+}
+
+.estado.secundario {
+  color: color-mix(in srgb, CanvasText 60%, transparent);
+}
+
+.resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+/* The message, exactly as it was written: selectable and copied, never edited. */
+#mensagem-extraida {
+  font: inherit;
+  flex: 1;
+  min-height: 160px;
+  resize: none;
+  white-space: pre-wrap;
+}
+
+/* The message to hide: what is written is what is hidden. */
+#mensagem-a-ocultar {
+  font: inherit;
+  flex: 1;
+  min-height: 160px;
+  resize: none;
+}
+
+.coluna p {
+  margin: 0;
+}
+
+.secundario {
+  color: color-mix(in srgb, CanvasText 60%, transparent);
+}
+
+/* Too long for the cover, or too small a cover. */
+.secundario.excesso {
+  color: #c62828;
+}
+
+.falha {
+  color: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  .secundario.excesso,
+  .falha {
+    color: #ef9a9a;
+  }
+}
+
+.accoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.accoes.verticais {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.4em;
+}
+
+/* The result is dragged out of the window when it can be. */
+#resultado-imagem.arrastavel {
+  cursor: grab;
+}
+
+/* The file input whose panel «Escolher imagem…» and Ctrl+O open: out of sight. */
+.escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.estado.erro {
+  color: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  .estado.erro {
+    color: #ff8a80;
+  }
+}
+
+/* «O meu código»'s title, smaller than Ocultar's. */
+#o-meu-codigo h2 {
+  font-size: 1.15rem;
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.bloco[hidden] {
+  display: none;
+}
+
+.bloco p {
+  margin: 0;
+}
+
+/* The QR of «O meu código», 10 pixels a module shown at half that, so it stays sharp; on white in
+   dark mode too, so a camera reads it. */
+.qr {
+  width: 245px;
+  height: 245px;
+  image-rendering: pixelated;
+  background: white;
+}
+
+.qr:not([src]) {
+  visibility: hidden;
+}
+
+/* The link of the code, in a fixed-pitch font, selectable and broken anywhere. */
+.ligacao {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.9em;
+  word-break: break-all;
+  user-select: text;
+}
+
+/* Contactos: the list by name, the form of «Adicionar contacto» and the contact chosen. */
+#os-contactos h2 {
+  font-size: 1.15rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+h4 {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 40vh;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, CanvasText 6%, transparent);
+}
+
+.lista:empty {
+  display: none;
+}
+
+.lista button {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: start;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.lista button[aria-current="true"] {
+  background: color-mix(in srgb, AccentColor 25%, transparent);
+}
+
+.lista button:focus-visible {
+  outline: 2px solid AccentColor;
+  outline-offset: -2px;
+}
+
+.lista .nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The mark of a contact verified. */
+.verificado {
+  color: AccentColor;
+  font-weight: bold;
+}
+
+.formulario,
+#contacto-escolhido {
+  align-items: stretch;
+}
+
+.formulario > button,
+#contacto-escolhido > button {
+  align-self: flex-start;
+}
+
+input[type="text"] {
+  font: inherit;
+  padding: 4px 6px;
+}
+
+/* A code is read and compared character by character. */
+input.codigo {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.9em;
+}
+
+/* The 30 digits two people compare, in person or on a call. */
+.numero {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 1.2em;
+  user-select: text;
+}
+
+.selecionavel {
+  user-select: text;
+}
+
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+button.destrutivo {
+  color: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  button.destrutivo {
+    color: #ef9a9a;
+  }
+}
+
+dialog {
+  max-width: min(440px, calc(100vw - 32px));
+  border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+  border-radius: 10px;
+  padding: 20px;
+  background: Canvas;
+  color: CanvasText;
+}
+
+/* «Acerca da HIDE»: wider, with the notices in a box of their own that scrolls. */
+dialog.acerca {
+  max-width: min(680px, calc(100vw - 32px));
+  width: 100%;
+}
+
+.avisos {
+  margin: 0;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, CanvasText 6%, transparent);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.8em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.avisos:focus-visible {
+  outline: 2px solid AccentColor;
+  outline-offset: 1px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+
+dialog .bloco {
+  align-items: stretch;
+}
+
+dialog h2 {
+  font-size: 1.1rem;
+}
+
+dialog .accoes {
+  justify-content: flex-end;
+}
+
+/* «Para» in Ocultar: the label, the choice and «Adicionar contacto…» in one row. */
+.destinatario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.destinatario select {
+  font: inherit;
+  min-width: 12em;
+  max-width: 100%;
+}
+
+/* Who addressed the message, above its text in Extrair. */
+.remetente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: bold;
+}
+
+.remetente[hidden] {
+  display: none;
+}
+
+.remetente button {
+  font-weight: normal;
+}

@@ -1,0 +1,212 @@
+# The installers of HIDE para Windows and HIDE para Linux (ticket #34): the setup.exe (NSIS, per
+# user) on Windows, the .deb and the .rpm on Ubuntu 22.04, each installed and checked on its system,
+# then kept as the artifact hide-pc-VERSION with their SHA256SUMS. scripts/release-pc.sh takes that
+# artifact to the site; docs/release-pc.md has the steps.
+#
+# A tag pc-vVERSION releases VERSION, which must be the app's. A push that changes the packaging,
+# or a run by hand, builds and checks the same installers as a rehearsal: nothing is published from
+# here, by any run.
+#
+# Signing: when the secret WINDOWS_SIGNING exists, Tauri signs HIDE.exe, the uninstaller and the
+# setup.exe through crates/hide-tauri/windows/sign.ps1, and the signature must be valid. Without it
+# (until #35) the setup.exe is unsigned, and the hook is proved instead with a certificate made on
+# the runner, whose installer is thrown away.
+name: release-pc
+on:
+  push:
+    tags: ['pc-v*']
+    branches: ['**']
+    paths:
+      - .github/workflows/release-pc.yml
+      - crates/hide-tauri/tauri.conf.json
+      - crates/hide-tauri/tauri.windows.conf.json
+      - crates/hide-tauri/tauri.linux.conf.json
+      - crates/hide-tauri/icons/**
+      - crates/hide-tauri/windows/**
+      - crates/hide-tauri/linux/**
+  workflow_dispatch:
+concurrency:
+  group: release-pc-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+permissions:
+  contents: read
+env:
+  TAURI_CLI_VERSION: 2.13.0
+
+jobs:
+  version:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # One version: tauri.conf.json's, hide-tauri's, and the tag's when a tag is released.
+      - id: version
+        run: |
+          version=$(jq -r .version crates/hide-tauri/tauri.conf.json)
+          crate=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/hide-tauri/Cargo.toml | head -1)
+          [ "$version" = "$crate" ] || { echo "::error::tauri.conf.json is $version, hide-tauri is $crate"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "pc-v$version" ] || { echo "::error::the tag $GITHUB_REF_NAME is not pc-v$version"; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      SIGNS: ${{ secrets.WINDOWS_SIGNING != '' }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup toolchain install
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: crates/hide-tauri/ui/package-lock.json
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: release-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cargo/bin/cargo-tauri*
+          key: tauri-cli-${{ env.TAURI_CLI_VERSION }}-${{ runner.os }}
+      # Tauri's CLI (Apache-2.0 OR MIT), which bundles; a tool of the build, not part of the app.
+      - run: command -v cargo-tauri || cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked
+      - run: npm ci && npm run build
+        working-directory: crates/hide-tauri/ui
+
+      - name: The setup.exe, signed when the secret WINDOWS_SIGNING exists
+        working-directory: crates/hide-tauri
+        env:
+          WINDOWS_SIGNING: ${{ secrets.WINDOWS_SIGNING }}
+        run: |
+          args=(--bundles nsis --ci)
+          if [ "$SIGNS" = true ]; then
+            sign=$(cygpath -m "$PWD/windows/sign.ps1")
+            jq -n --arg sign "$sign" '{bundle: {windows: {signCommand: {cmd: "pwsh", args: ["-NoProfile", "-File", $sign, "%1"]}}}}' > "$RUNNER_TEMP/signing.conf.json"
+            args+=(--config "$RUNNER_TEMP/signing.conf.json")
+          else
+            echo "::warning::no secret WINDOWS_SIGNING: the setup.exe is not signed (#35)"
+          fi
+          cargo tauri build "${args[@]}"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$GITHUB_WORKSPACE/target/release/bundle/nsis/HIDE_${VERSION}_x64-setup.exe" "$GITHUB_WORKSPACE/dist/"
+      # A signature Windows itself trusts, on the setup.exe and on the HIDE.exe it installs.
+      - if: env.SIGNS == 'true'
+        shell: pwsh
+        run: crates/hide-tauri/windows/check-signature.ps1 "dist\HIDE_${env:VERSION}_x64-setup.exe"
+      - name: The setup.exe installed, updated and uninstalled beside a HIDE 4.x
+        shell: pwsh
+        run: crates/hide-tauri/windows/check-installer.ps1 "dist\HIDE_${env:VERSION}_x64-setup.exe" crates\hide-macos\tests\fixtures\web\aberta.png $env:VERSION
+
+      # Without the secret, the same hook with a certificate made here and trusted only here: the
+      # signing step is ready for #35, which only has to add its service to sign.ps1.
+      - name: The signing hook, proved with a certificate of the runner
+        if: env.SIGNS != 'true'
+        shell: pwsh
+        working-directory: crates/hide-tauri
+        run: |
+          $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=HIDE ensaio de assinatura' -CertStoreLocation Cert:\CurrentUser\My
+          foreach ($store in 'Root', 'TrustedPublisher') {
+            $trusted = New-Object Security.Cryptography.X509Certificates.X509Store $store, 'LocalMachine'
+            $trusted.Open('ReadWrite'); $trusted.Add($certificate); $trusted.Close()
+          }
+          $env:WINDOWS_SIGNING = @{ service = 'test-self-signed'; thumbprint = $certificate.Thumbprint } | ConvertTo-Json -Compress
+          $sign = (Resolve-Path windows\sign.ps1).Path -replace '\\', '/'
+          $config = "$env:RUNNER_TEMP\signing.conf.json"
+          @{ bundle = @{ windows = @{ signCommand = @{ cmd = 'pwsh'; args = @('-NoProfile', '-File', $sign, '%1') } } } } |
+            ConvertTo-Json -Depth 6 | Set-Content $config
+          cargo tauri build --bundles nsis --ci --config $config
+          if ($LASTEXITCODE -ne 0) { throw 'the build with the signing hook failed' }
+          windows\check-signature.ps1 "..\..\target\release\bundle\nsis\HIDE_${env:VERSION}_x64-setup.exe" $certificate.Thumbprint
+          Remove-Item -Recurse ..\..\target\release\bundle\nsis
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    needs: version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The system's webview to build against (WebKitGTK 4.1, LGPL, linked dynamically: ADR-0006),
+      # and what the checks use: rpm, the desktop entry's validator, a screen, a session bus, and
+      # ImageMagick to look at the screen.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev rpm desktop-file-utils xvfb dbus imagemagick
+      - run: rustup toolchain install
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: crates/hide-tauri/ui/package-lock.json
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: release-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cargo/bin/cargo-tauri
+          key: tauri-cli-${{ env.TAURI_CLI_VERSION }}-${{ runner.os }}
+      - run: command -v cargo-tauri || cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked
+      - run: npm ci && npm run build
+        working-directory: crates/hide-tauri/ui
+      # Built on Ubuntu 22.04, whose glibc the newer distributions also serve. No AppImage.
+      - run: cargo tauri build --bundles deb,rpm --ci
+        working-directory: crates/hide-tauri
+      - run: |
+          mkdir dist
+          cp "target/release/bundle/deb/HIDE_${VERSION}_amd64.deb" "target/release/bundle/rpm/HIDE-${VERSION}-1.x86_64.rpm" dist/
+      - name: The .deb and the .rpm, read, installed and removed, here and on Debian 12 and Fedora
+        run: crates/hide-tauri/linux/check-packages.sh "dist/HIDE_${VERSION}_amd64.deb" "dist/HIDE-${VERSION}-1.x86_64.rpm" crates/hide-macos/tests/fixtures/web/aberta.png "$VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # The three installers and their SHA-256, as one artifact: what scripts/release-pc.sh takes.
+  installers:
+    needs: [version, windows, linux]
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: hide-pc
+          merge-multiple: true
+      - working-directory: hide-pc
+        run: |
+          ls -l
+          [ "$(ls | wc -l)" = 3 ] || { echo "::error::expected the three installers"; exit 1; }
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hide-pc-${{ env.VERSION }}
+          path: hide-pc/
+          if-no-files-found: error
+          # A rehearsal's are kept a week; a release's, the most a private repository allows.
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}

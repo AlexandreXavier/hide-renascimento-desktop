@@ -249,3 +249,72 @@ fn an_addressed_message_survives_jpeg_and_a_reduced_cover() {
         );
     }
 }
+
+/// The text of the addressed message HIDE para Mac wrote in tests/fixtures/mac/destinada.png.
+const MESSAGE_FROM_THE_MAC: &str = "Escrita pela HIDE para Mac — ação, coração 🌿\nsegunda linha";
+
+/// The secret key of one of the HIDE web's test identities.
+fn web_secret_key(label: &str) -> Vec<u8> {
+    let hex = index()["testIdentities"][label]["secretKey"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+        .collect()
+}
+
+/// An addressed message written by HIDE para Mac, kept in tests/fixtures/mac so that HIDE para
+/// Windows and HIDE para Linux prove that they extract it (#32): from the web's test sender to its
+/// test recipient, in the web's image with no message, opened by ImageIO. Written once, on a Mac,
+/// and kept: the envelope is sealed with a new nonce each time.
+///
+/// ```sh
+/// cargo test -p hide-macos --test addressed -- --ignored write_the_addressed_image_of_the_mac
+/// ```
+#[test]
+#[ignore]
+fn write_the_addressed_image_of_the_mac() {
+    let sender = Person::with(MemoryIdentityStorage::with_secret_key(&web_secret_key(
+        "remetente",
+    )));
+    let recipient = index()["testIdentities"]["destinatario"]["code"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let contact = sender
+        .contacts
+        .add(&recipient, "Destinatário de ensaio")
+        .unwrap();
+    let cover = hide().cover(&fixture("sem-mensagem.png")).unwrap();
+    let hidden = hide()
+        .hide_for(MESSAGE_FROM_THE_MAC, &cover, &contact, &sender.identity)
+        .unwrap();
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mac");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("destinada.png"), &hidden.png).unwrap();
+}
+
+/// What was kept is still what the recipient extracts on a Mac.
+#[test]
+fn the_addressed_image_of_the_mac_is_extracted_by_its_recipient_only() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mac/destinada.png");
+    let file = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let reader = |label: &str| {
+        Person::with(MemoryIdentityStorage::with_secret_key(&web_secret_key(
+            label,
+        )))
+    };
+    let sender = index()["testIdentities"]["remetente"]["code"]
+        .as_str()
+        .map(str::to_owned);
+    assert_eq!(
+        reader("destinatario").extracts(&file),
+        Ok((MESSAGE_FROM_THE_MAC.into(), Kind::Addressed, sender))
+    );
+    assert_eq!(
+        reader("terceira").extracts(&file),
+        Err(HideError::NotForYou)
+    );
+}

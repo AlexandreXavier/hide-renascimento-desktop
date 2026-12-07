@@ -221,6 +221,30 @@
         }
       }
     },
+    "A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código." : {
+      "comment" : "«O meu código» in HIDE para Windows and HIDE para Linux, before the identity is created: it belongs to this PC and to the person's own login on it (ADR-0008)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The identity belongs to this PC and to whoever signs in to it under your name: whoever signs in under another name has their own. It does not move to another device, nor to the HIDE web, and it has no backup. If you change PCs, you create a new identity and share the new code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La identidad pertenece a este PC y a quien entra en él con tu nombre: quien entra con otro nombre tiene la suya. No pasa a otro dispositivo, ni a HIDE web, y no tiene copia de seguridad. Si cambias de PC, creas una identidad nueva y compartes el nuevo código."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."
+          }
+        }
+      }
+    },
     "A imagem é demasiado grande. O limite é de 20 MB e de 16 milhões de píxeis." : {
       "localizations" : {
         "en" : {
@@ -305,6 +329,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A minha identidade"
+          }
+        }
+      }
+    },
+    "A ocultar a mensagem…" : {
+      "comment" : "HIDE para Windows e HIDE para Linux: o nome da barra de progresso enquanto a mensagem é ocultada.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiding the message…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultando el mensaje…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ocultar a mensagem…"
           }
         }
       }
@@ -483,6 +530,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aponte a câmara para o QR em «O meu código» da outra pessoa."
+          }
+        }
+      }
+    },
+    "As imagens feitas pela HIDE 4.x só se abrem na versão anterior, que está em hideapp.uk/download." : {
+      "comment" : "Extrair in HIDE para Windows and HIDE para Linux, after «Não foi encontrada nenhuma mensagem nesta imagem.»: HIDE 4.x is the previous version on the PC (ADR-0009)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images made by HIDE 4.x only open in the previous version, which is at hideapp.uk/download."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las imágenes hechas por HIDE 4.x solo se abren en la versión anterior, que está en hideapp.uk/download."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As imagens feitas pela HIDE 4.x só se abrem na versão anterior, que está em hideapp.uk/download."
           }
         }
       }
@@ -1127,6 +1198,29 @@
         }
       }
     },
+    "Esta imagem é HEIC, um formato que a HIDE não abre neste computador. Converta-a para JPEG ou PNG e escolha-a de novo." : {
+      "comment" : "HIDE para Windows e HIDE para Linux: uma fotografia HEIC escolhida como imagem de cobertura.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This image is HEIC, a format HIDE does not open on this computer. Convert it to JPEG or PNG and choose it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta imagen es HEIC, un formato que HIDE no abre en este ordenador. Conviértela a JPEG o PNG y vuelve a elegirla."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta imagem é HEIC, um formato que a HIDE não abre neste computador. Converta-a para JPEG ou PNG e escolha-a de novo."
+          }
+        }
+      }
+    },
     "Esta mensagem destinada foi criada por uma versão mais recente da HIDE. Atualize a app para a extrair." : {
       "localizations" : {
         "en" : {
@@ -1299,6 +1393,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este já é o código deste contacto."
+          }
+        }
+      }
+    },
+    "Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro." : {
+      "comment" : "«O meu código» in HIDE para Linux on a system with no Secret Service: why no identity can be created (ADR-0008). Secret Service is the name of the system's service, not translated",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PC has no Secret Service, the Linux vault where HIDE keeps the identity, so one cannot be created. HIDE never keeps the identity in a file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PC no tiene un Secret Service, la bóveda de Linux donde HIDE guarda la identidad, así que no se puede crear una. HIDE nunca guarda la identidad en un archivo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro."
           }
         }
       }
@@ -2122,6 +2240,30 @@
         }
       }
     },
+    "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas." : {
+      "comment" : "«O meu código» in HIDE para Linux on a system with no Secret Service, after why no identity can be created: what to install. gnome-keyring and KWallet are names of programs, not translated",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To create an identity, install gnome-keyring, or turn on KWallet's Secret Service, and sign in to the PC again. Until then, you can hide and reveal open messages."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para crear una identidad, instala gnome-keyring, o activa el Secret Service de KWallet, y vuelve a entrar en el PC. Hasta entonces, puedes ocultar y extraer mensajes abiertos."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas."
+          }
+        }
+      }
+    },
     "Para guardar este remetente como contacto, extraia a imagem na app HIDE." : {
       "localizations" : {
         "en" : {
@@ -2452,6 +2594,30 @@
         }
       }
     },
+    "Uma mensagem destinada mostra ao destinatário quem a enviou, por isso é criada a identidade deste PC." : {
+      "comment" : "HIDE para Windows and HIDE para Linux, before the first addressed message: why the identity of this PC is created. The text that follows says it belongs to this PC and to the person's own login on it (ADR-0008)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An addressed message shows the recipient who sent it, so this PC's identity is created."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mensaje dirigido muestra al destinatario quién lo envió, así que se crea la identidad de este PC."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma mensagem destinada mostra ao destinatário quem a enviou, por isso é criada a identidade deste PC."
+          }
+        }
+      }
+    },
     "Verificado" : {
       "localizations" : {
         "en" : {
@@ -2492,6 +2658,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verificação"
+          }
+        }
+      }
+    },
+    "Versão %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão %@"
           }
         }
       }
@@ -2828,6 +3016,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sair da HIDE"
+          }
+        }
+      }
+    },
+    "Secções" : {
+      "comment" : "HIDE para Windows and HIDE para Linux: what a screen reader calls the tabs Ocultar, Extrair and Contactos",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sections"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secciones"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secções"
           }
         }
       }

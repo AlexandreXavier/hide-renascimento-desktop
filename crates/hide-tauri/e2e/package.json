@@ -1,0 +1,14 @@
+{
+  "name": "hide-tauri-e2e",
+  "description": "The tests of HIDE para Windows and HIDE para Linux from the outside, through WebDriver (tauri-driver), on the debug build. Node only, no package: run on Windows and Linux, never shipped.",
+  "version": "6.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"specs/**/*.test.ts\""
+  }
+}

@@ -1,6 +1,6 @@
 # HIDE
 
-Vocabulário da HIDE para Mac. É o mesmo da HIDE para iPhone e iPad, de onde foi copiado, e que por sua vez veio da HIDE web. Os termos novos são os que só fizeram falta quando passaram a existir três HIDE.
+Vocabulário da HIDE para Mac. É o mesmo da HIDE para iPhone e iPad, de onde foi copiado, e que por sua vez veio da HIDE web. Os termos novos são os que só fizeram falta quando passaram a existir várias HIDE.
 
 ## Language
 
@@ -56,10 +56,10 @@ _Avoid_: Chave pública, npub, endereço
 Identidade de outra pessoa, guardada com um nome, a quem se podem destinar mensagens.
 _Avoid_: Amigo, chave pública
 
-### As três HIDE
+### As HIDE
 
 **HIDE web**:
-A HIDE que se usa no browser, gratuita. Oculta e extrai as mesmas imagens de cobertura e aceita os mesmos códigos que a HIDE para iPhone e iPad e a HIDE para Mac.
+A HIDE que se usa no browser, gratuita. Oculta e extrai as mesmas imagens de cobertura e aceita os mesmos códigos que todas as outras HIDE.
 _Avoid_: Site, versão web, PWA
 
 **HIDE para iPhone e iPad**:
@@ -69,6 +69,14 @@ _Avoid_: App iOS, versão móvel, HIDE mobile
 **HIDE para Mac**:
 A HIDE que se instala pela Mac App Store num Mac. É a mesma compra que a HIDE para iPhone e iPad, mas cada Mac tem a sua própria identidade.
 _Avoid_: Versão desktop, HIDE desktop, app de macOS
+
+**HIDE para Windows**:
+A HIDE paga que se descarrega do site e se instala num PC com Windows x64. Cada PC tem a sua própria identidade.
+_Avoid_: Versão Windows, versão desktop, HIDE desktop
+
+**HIDE para Linux**:
+A HIDE paga que se descarrega do site e se instala num PC com Linux x64. Cada PC tem a sua própria identidade.
+_Avoid_: Versão Linux, versão desktop, HIDE desktop
 
 **Site**:
 As páginas que apresentam e vendem a HIDE. Não oculta nem extrai mensagens.
@@ -97,6 +105,8 @@ Em espanhol a app trata a pessoa por «tú». O inglês não tem registo a escol
 | HIDE web | HIDE web | Website, Web version, PWA | HIDE web | Sitio web, Versión web, PWA |
 | HIDE para iPhone e iPad | HIDE for iPhone and iPad | iOS app, Mobile version | HIDE para iPhone y iPad | App de iOS, Versión móvil |
 | HIDE para Mac | HIDE for Mac | Desktop version, macOS app | HIDE para Mac | Versión de escritorio, App de macOS |
+| HIDE para Windows | HIDE for Windows | Windows version, Desktop version | HIDE para Windows | Versión de Windows, Versión de escritorio |
+| HIDE para Linux | HIDE for Linux | Linux version, Desktop version | HIDE para Linux | Versión de Linux, Versión de escritorio |
 | Site | Website | HIDE web, App page | Sitio web | HIDE web, Página de la app |
 
 Em inglês, «Extract» fica para o código: é o nome interno da operação, como na HIDE web, mas nunca aparece a quem usa a app.

@@ -22,6 +22,8 @@ objc2-image-io = { workspace = true, features = ["CGImageDestination"] }
 miniz_oxide.workspace = true
 crc32fast.workspace = true
 rqrr.workspace = true
+# The pixels ImageIO gives for each test image, kept for hide-pc (tests/imageio_pixels.rs).
+sha2.workspace = true
 
 [lints]
 workspace = true

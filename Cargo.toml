@@ -1,9 +1,17 @@
 # HIDE para Mac: the engine (hide-core), the macOS parts (hide-macos) and the AppKit interface
 # (hide-app). The Xcode project only packages hide-app's static library (ADR-0001, ADR-0003).
+# HIDE para Windows and HIDE para Linux: the same engine, the PC's parts (hide-pc) and the app in
+# Tauri 2 (hide-tauri), which only Windows and Linux build and test (ADR-0006).
 [workspace]
 resolver = "3"
-members = ["crates/hide-core", "crates/hide-macos", "crates/hide-app"]
-# A stand-in for a dependency of a dependency, below ([patch.crates-io]).
+members = [
+    "crates/hide-core",
+    "crates/hide-macos",
+    "crates/hide-app",
+    "crates/hide-pc",
+    "crates/hide-tauri",
+]
+# Stand-ins for dependencies of dependencies, below ([patch.crates-io]).
 exclude = ["crates/stubs"]
 
 [workspace.package]
@@ -16,6 +24,7 @@ publish = false
 [workspace.dependencies]
 hide-core = { path = "crates/hide-core" }
 hide-macos = { path = "crates/hide-macos" }
+hide-pc = { path = "crates/hide-pc" }
 objc2 = "=0.6.5"
 # The completion blocks of file promises (Ocultar's cover from Fotografias, the result dragged out).
 block2 = "=0.6.2"
@@ -164,12 +173,81 @@ rxing = { version = "=0.9.4", default-features = false, features = [
 # The tests read the QR of «O meu código» back with a second reader. Not in the app: part of it is
 # under ISC.
 rqrr = { version = "=0.11.0", default-features = false }
+# hide-pc: the decoders of covers on Windows and Linux, in Rust and the same on both (ADR-0007), and
+# the colour management that turns an ICC profile into sRGB.
+zune-jpeg = "=0.5.15"
+zune-core = "=0.5.4"
+png = "=0.18.1"
+image-webp = "=0.2.5"
+moxcms = "=0.9.2"
+# hide-pc's tests recompress in JPEG as a messaging app does. Not in the app.
+image = { version = "=0.25.10", default-features = false, features = ["jpeg"] }
+# hide-tauri: the app of HIDE para Windows and HIDE para Linux on the system's webview (ADR-0006),
+# where the licences of ADR-0006 apply: MIT, Apache, BSD, ISC or CC0 in what compiles in.
+# The default features without dynamic-acl, which only serves capabilities added while the app runs.
+tauri = { version = "=2.13.0", default-features = false, features = [
+    "wry",
+    "compression",
+    "common-controls-v6",
+    "x11",
+    "dbus",
+] }
+tauri-build = { version = "=2.8.0", default-features = false, features = ["config-json"] }
+# One instance: an image opened with the app already open goes to the window there, in Extrair.
+tauri-plugin-single-instance = "=2.5.5"
+# hide-pc: the identity in the Secret Service on Linux (ADR-0008), over the D-Bus of zbus 5, in Rust
+# and the same version the one instance of the app already brings in; the session with the service
+# is encrypted with RustCrypto's crates. Nothing of C, and no libsecret, is linked.
+secret-service = { version = "=5.2.0", default-features = false, features = ["rt-async-io-crypto-rust"] }
+# hide-tauri: the desktop portal's light or dark style on Linux, over the same zbus 5 that the one
+# instance of the app and the Secret Service already bring in.
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+# hide-tauri: whether the runtime folder the result is dragged out from is in memory (statfs), on
+# Linux; the version the app already compiles in.
+libc = "=0.2.191"
+# What the interface sends and gets back.
+serde = { version = "=1.0.229", features = ["derive"] }
+# The languages the system prefers, which choose the app's: Portuguese, English or Spanish.
+sys-locale = "=0.3.2"
+# The clipboard, read for the original PNG or JPEG: GTK on Linux, as Tauri's own, and the Windows
+# API, the same versions as Tauri's.
+gtk = "=0.19.0"
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security_Credentials",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# The result of Ocultar dragged out as a virtual file (OLE's IDataObject and IDropSource), and the
+# panel of «Guardar…» (IFileSaveDialog): COM, the same version as Tauri's.
+windows = { version = "=0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+] }
+# What #[implement] of those COM objects expands to.
+windows-core = "=0.62.2"
 
 # rxing's chrono asks iana-time-zone for the Mac's time zone through CoreFoundation, which would
 # put a crate of Apple's frameworks among the portable engine's dependencies (ADR-0001). Nothing
 # here asks for the time zone: the stand-in answers that there is none.
+#
+# Tauri's dirs reads the XDG folders on Linux with option-ext, which is under MPL-2.0 (ADR-0006
+# takes only MIT, Apache, BSD, ISC or CC0 into the app). The stand-in has the same trait,
+# written anew.
 [patch.crates-io]
 iana-time-zone = { path = "crates/stubs/iana-time-zone" }
+option-ext = { path = "crates/stubs/option-ext" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

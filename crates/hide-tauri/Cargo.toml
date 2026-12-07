@@ -1,0 +1,40 @@
+[package]
+name = "hide-tauri"
+description = "HIDE para Windows and HIDE para Linux: the app in Tauri 2 on the system's webview, with the interface in ui/ (ADR-0006)."
+# The PC's own numbering, apart from the Mac's (ADR-0006); tauri.conf.json says the same.
+version = "6.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "hide_tauri"
+
+[dependencies]
+hide-core.workspace = true
+hide-pc.workspace = true
+tauri.workspace = true
+tauri-plugin-single-instance.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sys-locale.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk.workspace = true
+zbus.workspace = true
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+
+[dev-dependencies]
+# The tests' photos, as PNG. Not in the app.
+png.workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[lints]
+workspace = true

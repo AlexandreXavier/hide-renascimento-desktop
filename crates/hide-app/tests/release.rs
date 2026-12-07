@@ -29,8 +29,16 @@ fn run(command: &mut Command) -> Output {
     output
 }
 
+/// Git in the sandbox's `directory`. Without the GIT_ variables a hook exports (GIT_DIR in a
+/// worktree's pre-push), which would point it at the real repository instead.
 fn git(directory: &Path, args: &[&str]) -> String {
-    let output = run(Command::new("git")
+    let mut command = Command::new("git");
+    for (name, _) in std::env::vars_os() {
+        if name.to_string_lossy().starts_with("GIT_") {
+            command.env_remove(name);
+        }
+    }
+    let output = run(command
         .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
         .args(args)
         .current_dir(directory));

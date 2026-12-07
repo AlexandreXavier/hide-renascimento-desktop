@@ -1,0 +1,8 @@
+# Stands in for the crates.io option-ext (the workspace's [patch.crates-io] says why).
+[package]
+name = "option-ext"
+description = "A stand-in for option-ext's extension trait of Option, written for HIDE under MIT or Apache."
+version = "0.2.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false

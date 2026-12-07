@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>HIDE</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <!-- The texts are the catalog's, in the app's language: data-tr gives an element's text,
+         data-tr-label its accessible name, data-tr-alt an image's description, data-tr-placeholder
+         a field's placeholder (src/text.ts). -->
+    <nav class="seccoes" role="tablist" data-tr-label="Secções">
+      <button type="button" role="tab" id="separador-ocultar" aria-controls="ocultar" aria-selected="true" aria-keyshortcuts="Control+1" data-tr="Ocultar"></button>
+      <button type="button" role="tab" id="separador-extrair" aria-controls="extrair" aria-selected="false" aria-keyshortcuts="Control+2" tabindex="-1" data-tr="Extrair"></button>
+      <button type="button" role="tab" id="separador-contactos" aria-controls="contactos" aria-selected="false" aria-keyshortcuts="Control+3" tabindex="-1" data-tr="Contactos"></button>
+    </nav>
+    <main>
+      <section class="seccao com-paginas" role="tabpanel" id="ocultar" aria-labelledby="separador-ocultar">
+        <!-- The cover on one side; the message and «Ocultar mensagem» on the other. -->
+        <div class="pagina" id="ocultar-edicao">
+          <div class="coluna imagem">
+            <div class="moldura">
+              <img id="ocultar-capa" data-tr-alt="Imagem de cobertura" hidden />
+            </div>
+            <div id="ocultar-estado-da-capa" class="estado" role="status" aria-live="polite"></div>
+            <p id="ocultar-dimensao" class="medida" hidden></p>
+            <p id="ocultar-reduzida" class="medida secundario" hidden></p>
+            <button type="button" id="ocultar-escolher" aria-keyshortcuts="Control+O" data-tr="Escolher imagem…"></button>
+            <input type="file" id="ocultar-ficheiro" class="escondido" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif" />
+          </div>
+          <div class="coluna">
+            <!-- «Para»: «Qualquer pessoa», for an open message, or a contact, for an addressed one. -->
+            <div class="destinatario">
+              <label for="ocultar-para" data-tr="Para"></label>
+              <select id="ocultar-para" aria-describedby="ocultar-nota-do-destinatario"></select>
+              <button type="button" id="ocultar-adicionar-contacto" data-tr="Adicionar contacto…"></button>
+            </div>
+            <p id="ocultar-nota-do-destinatario" class="secundario" aria-live="polite"></p>
+            <label for="mensagem-a-ocultar" data-tr="Mensagem"></label>
+            <textarea id="mensagem-a-ocultar" rows="8" spellcheck="false" autocomplete="off" aria-describedby="ocultar-espaco"></textarea>
+            <p id="ocultar-espaco" class="secundario" aria-live="polite"></p>
+            <div class="accoes">
+              <button type="button" id="ocultar-mensagem" data-tr="Ocultar mensagem" disabled></button>
+              <progress id="ocultar-progresso" data-tr-label="A ocultar a mensagem…" hidden></progress>
+            </div>
+            <p id="ocultar-falha" class="falha" role="alert" hidden></p>
+          </div>
+        </div>
+        <!-- The result: the image on one side, what to do with it on the other. -->
+        <div class="pagina" id="ocultar-resultado" hidden>
+          <div class="coluna imagem">
+            <div class="moldura">
+              <img id="resultado-imagem" data-tr-alt="Imagem com a mensagem oculta" draggable="false" />
+            </div>
+            <p id="resultado-dimensao" class="secundario"></p>
+          </div>
+          <div class="coluna">
+            <h2 data-tr="Mensagem oculta"></h2>
+            <div class="accoes verticais">
+              <button type="button" id="resultado-guardar" aria-keyshortcuts="Control+S" data-tr="Guardar…"></button>
+              <button type="button" id="resultado-copiar" data-tr="Copiar"></button>
+              <button type="button" id="resultado-nova" data-tr="Nova mensagem" hidden></button>
+              <button type="button" id="resultado-fechar" aria-keyshortcuts="Escape" data-tr="Fechar"></button>
+            </div>
+            <p id="resultado-falha" class="falha" role="alert" hidden></p>
+          </div>
+        </div>
+      </section>
+      <section class="seccao" role="tabpanel" id="extrair" aria-labelledby="separador-extrair" hidden>
+        <div class="coluna imagem">
+          <div class="moldura">
+            <img id="extrair-imagem" data-tr-alt="Imagem escolhida" hidden />
+          </div>
+          <button type="button" id="extrair-escolher" aria-keyshortcuts="Control+O" data-tr="Escolher imagem…"></button>
+          <input type="file" id="extrair-ficheiro" class="escondido" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,.png,.jpg,.jpeg" />
+        </div>
+        <div class="coluna">
+          <div id="extrair-estado" class="estado" role="status" aria-live="polite"></div>
+          <div id="extrair-resultado" class="resultado" hidden>
+            <!-- Who addressed the message: «De» and the contact's name, with the mark of one
+                 verified, or «Remetente desconhecido» and «Guardar como contacto». -->
+            <div id="extrair-remetente" class="remetente" hidden>
+              <span id="remetente"></span>
+              <span id="remetente-verificado" class="verificado" role="img" data-tr-label="Verificado" hidden>✓</span>
+              <button type="button" id="guardar-remetente" data-tr="Guardar como contacto" hidden></button>
+            </div>
+            <textarea id="mensagem-extraida" readonly rows="8" data-tr-label="Mensagem"></textarea>
+            <div class="accoes">
+              <button type="button" id="extrair-copiar" data-tr="Copiar"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="seccao" role="tabpanel" id="contactos" aria-labelledby="separador-contactos" hidden>
+        <!-- «O meu código»: before the identity, what it is and «Criar identidade»; after, its code
+             as a QR and as a link. A Linux with no Secret Service says why there is none. -->
+        <div class="coluna" id="o-meu-codigo" role="region" aria-labelledby="titulo-do-meu-codigo">
+          <h2 id="titulo-do-meu-codigo" data-tr="O meu código"></h2>
+          <div id="sem-identidade" class="bloco" hidden>
+            <p data-tr="Para receber mensagens que só o seu dispositivo consegue extrair, crie uma identidade e partilhe o seu código."></p>
+            <p class="secundario" data-tr="A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."></p>
+            <div class="accoes">
+              <button type="button" id="criar-identidade" data-tr="Criar identidade"></button>
+            </div>
+            <div id="nota-da-identidade" class="estado" role="status" aria-live="polite"></div>
+          </div>
+          <div id="sem-cofre" class="bloco" hidden>
+            <p data-tr="Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro."></p>
+            <p class="secundario" data-tr="Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas."></p>
+          </div>
+          <div id="meu-codigo" class="bloco" hidden>
+            <img id="qr-do-meu-codigo" class="qr" data-tr-alt="O meu código em QR" />
+            <p id="ligacao-do-meu-codigo" class="ligacao"></p>
+            <div class="accoes">
+              <button type="button" id="copiar-ligacao" data-tr="Copiar ligação"></button>
+            </div>
+            <p class="secundario" data-tr="Quem abrir esta ligação pode guardar o seu código como contacto e destinar-lhe mensagens. O código não permite extrair mensagens."></p>
+          </div>
+        </div>
+        <!-- The contacts: the list by name, «Adicionar contacto», and the contact chosen in the
+             list, with its verification. -->
+        <div class="coluna" id="os-contactos" role="region" aria-labelledby="titulo-dos-contactos">
+          <h2 id="titulo-dos-contactos" data-tr="Contactos"></h2>
+          <ul id="lista-de-contactos" class="lista" data-tr-label="Contactos"></ul>
+          <p id="nota-dos-contactos" class="secundario" role="status" aria-live="polite" hidden></p>
+          <div class="accoes">
+            <button type="button" id="adicionar-contacto" data-tr="Adicionar contacto"></button>
+          </div>
+          <form id="adicionar-contacto-formulario" class="bloco formulario" aria-labelledby="titulo-adicionar-contacto" hidden>
+            <h3 id="titulo-adicionar-contacto" data-tr="Adicionar contacto"></h3>
+            <label for="codigo-do-contacto" data-tr="Código"></label>
+            <input type="text" id="codigo-do-contacto" class="codigo" data-tr-placeholder="Ligação ou código" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-describedby="dica-do-codigo problema-do-codigo" />
+            <button type="button" id="ler-qr" aria-keyshortcuts="Control+O" data-tr="Ler QR de uma imagem…"></button>
+            <input type="file" id="qr-ficheiro" class="escondido" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" />
+            <p id="dica-do-codigo" class="secundario" aria-live="polite"></p>
+            <p id="problema-do-codigo" class="falha" role="alert" hidden></p>
+            <label for="nome-do-contacto" data-tr="Nome"></label>
+            <input type="text" id="nome-do-contacto" autocomplete="off" disabled />
+            <p id="falha-ao-guardar" class="falha" role="alert" hidden></p>
+            <div class="accoes">
+              <button type="button" id="cancelar-contacto" data-tr="Cancelar"></button>
+              <button type="submit" id="guardar-contacto" data-tr="Guardar" disabled></button>
+            </div>
+          </form>
+          <div id="contacto-escolhido" class="bloco" role="group" aria-labelledby="nome-do-contacto-escolhido" hidden>
+            <h3 id="nome-do-contacto-escolhido" class="selecionavel"></h3>
+            <p id="codigo-do-contacto-escolhido" class="ligacao"></p>
+            <div class="accoes">
+              <button type="button" id="mudar-o-nome" data-tr="Mudar o nome"></button>
+              <button type="button" id="substituir-codigo" data-tr="Substituir código"></button>
+            </div>
+            <p id="falha-do-contacto" class="falha" role="alert" hidden></p>
+            <h4 data-tr="Verificação"></h4>
+            <div id="verificacao" class="bloco" hidden>
+              <p id="numero-da-verificacao" class="numero"></p>
+              <label class="opcao"><input type="checkbox" id="contacto-verificado" /> <span data-tr="Verificado"></span></label>
+              <p id="comparar-o-numero" class="secundario"></p>
+            </div>
+            <div id="verificacao-sem-identidade" class="bloco" hidden>
+              <div id="verificacao-por-criar">
+                <p data-tr="A verificação compara a sua identidade com a deste contacto, por isso precisa de uma identidade neste dispositivo."></p>
+                <p class="secundario" data-tr="A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."></p>
+                <button type="button" id="criar-identidade-para-verificar" data-tr="Criar identidade"></button>
+              </div>
+              <!-- A Linux with no Secret Service, where no identity can be created: why, as in «O meu código». -->
+              <div id="verificacao-sem-cofre" hidden>
+                <p data-tr="Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro."></p>
+                <p class="secundario" data-tr="Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas."></p>
+              </div>
+            </div>
+            <div class="accoes">
+              <button type="button" id="apagar-contacto" class="destrutivo" data-tr="Apagar contacto"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- The questions of the contact chosen, each in a dialog of the window: the first button does
+         it, «Cancelar» (or Esc) does not. -->
+    <dialog id="dialogo-mudar-o-nome" aria-labelledby="titulo-mudar-o-nome">
+      <form method="dialog" class="bloco">
+        <h2 id="titulo-mudar-o-nome" data-tr="Mudar o nome"></h2>
+        <input type="text" id="novo-nome" autocomplete="off" data-tr-label="Nome" data-tr-placeholder="Nome" />
+        <div class="accoes">
+          <button type="submit" value="confirmar" data-tr="Guardar"></button>
+          <button type="submit" value="cancelar" formnovalidate data-tr="Cancelar"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="dialogo-substituir-codigo" aria-labelledby="titulo-substituir-codigo">
+      <form method="dialog" class="bloco">
+        <h2 id="titulo-substituir-codigo" data-tr="Substituir código"></h2>
+        <p data-tr="Cole a nova ligação ou o novo código desta pessoa."></p>
+        <p class="secundario" data-tr="Substitua o código quando esta pessoa criar uma identidade nova. O nome mantém-se e a verificação tem de ser repetida."></p>
+        <input type="text" id="novo-codigo" class="codigo" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" data-tr-label="Ligação ou código" data-tr-placeholder="Ligação ou código" />
+        <div class="accoes">
+          <button type="submit" value="confirmar" data-tr="Substituir"></button>
+          <button type="submit" value="cancelar" formnovalidate data-tr="Cancelar"></button>
+        </div>
+      </form>
+    </dialog>
+    <!-- «Adicionar contacto» over Ocultar or Extrair: the form of Contactos comes into this dialog
+         while it is open there (src/add-contact.ts). -->
+    <dialog id="dialogo-adicionar-contacto" aria-labelledby="titulo-adicionar-contacto"></dialog>
+    <!-- The first addressed message creates the identity of this PC, once the person has read what
+         that means. -->
+    <dialog id="dialogo-criar-identidade" aria-labelledby="titulo-criar-identidade" aria-describedby="texto-criar-identidade">
+      <form method="dialog" class="bloco">
+        <h2 id="titulo-criar-identidade" data-tr="Criar a sua identidade?"></h2>
+        <p id="texto-criar-identidade" data-tr="Uma mensagem destinada mostra ao destinatário quem a enviou, por isso é criada a identidade deste PC."></p>
+        <p class="secundario" data-tr="A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."></p>
+        <div class="accoes">
+          <button type="submit" value="confirmar" data-tr="Criar identidade e ocultar"></button>
+          <button type="submit" value="cancelar" formnovalidate autofocus data-tr="Cancelar"></button>
+        </div>
+      </form>
+    </dialog>
+    <!-- «Acerca da HIDE», from the Ajuda menu (src/about.ts): the version, the copyright, and the
+         notices of the third-party code in the app, which the keyboard scrolls once on them. -->
+    <dialog id="dialogo-acerca" class="acerca" data-tr-label="Acerca da HIDE" aria-describedby="versao-da-hide">
+      <form method="dialog" class="bloco">
+        <h2>HIDE</h2>
+        <p id="versao-da-hide"></p>
+        <p id="direitos-da-hide" class="secundario"></p>
+        <p id="titulo-dos-avisos" data-tr="Esta app inclui código de terceiros, com estas licenças:"></p>
+        <pre id="avisos-de-licencas" class="avisos" tabindex="0" role="region" aria-labelledby="titulo-dos-avisos"></pre>
+        <div class="accoes">
+          <button type="submit" id="fechar-acerca" value="fechar" autofocus data-tr="Fechar"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="dialogo-apagar-contacto" aria-labelledby="titulo-apagar-contacto" aria-describedby="texto-apagar-contacto">
+      <form method="dialog" class="bloco">
+        <h2 id="titulo-apagar-contacto" data-tr="Apagar este contacto?"></h2>
+        <p id="texto-apagar-contacto" data-tr="Deixa de poder destinar-lhe mensagens até voltar a guardar o código."></p>
+        <div class="accoes">
+          <button type="submit" value="confirmar" class="destrutivo" data-tr="Apagar"></button>
+          <button type="submit" value="cancelar" formnovalidate autofocus data-tr="Cancelar"></button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

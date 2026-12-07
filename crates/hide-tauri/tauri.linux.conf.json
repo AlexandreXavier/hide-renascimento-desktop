@@ -1,0 +1,20 @@
+{
+  "bundle": {
+    "targets": ["deb", "rpm"],
+    "fileAssociations": [
+      { "ext": ["png"], "mimeType": "image/png", "name": "PNG", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["jpg", "jpeg"], "mimeType": "image/jpeg", "name": "JPEG", "role": "Viewer", "rank": "Alternate" }
+    ],
+    "linux": {
+      "deb": {
+        "recommends": ["gnome-keyring"],
+        "section": "graphics",
+        "priority": "optional"
+      },
+      "rpm": {
+        "recommends": ["gnome-keyring"],
+        "release": "1"
+      }
+    }
+  }
+}

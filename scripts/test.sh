@@ -131,8 +131,10 @@ case "$target" in
   core)
     run cargo fmt --all --check
     "$root/scripts/notices.sh" --check
-    run cargo clippy --workspace --all-targets --locked -- -D warnings
-    run cargo test --workspace --locked
+    # The app of HIDE para Windows and HIDE para Linux (ADR-0006) is checked on those systems, in
+    # CI; hide-pc's tests that run anywhere run here too.
+    run cargo clippy --workspace --exclude hide-tauri --all-targets --locked -- -D warnings
+    run cargo test --workspace --exclude hide-tauri --locked
     core_is_portable ;;
   build)
     echo "signing: ${signing[*]:-development profile}"

@@ -8,5 +8,10 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 
+# hide-tauri: npm's packages, the interface Vite builds, and the schemas tauri-build writes.
+node_modules/
+/crates/hide-tauri/ui/dist/
+/crates/hide-tauri/gen/
+
 # macOS folder metadata.
 .DS_Store
