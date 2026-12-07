@@ -17,6 +17,7 @@ pub(super) fn write(_name: &str, _secret_key: &[u8]) -> Result<(), StorageError>
     Err(NoVault.into())
 }
 
+#[cfg(debug_assertions)]
 pub(super) fn forget(_name: &str) -> Result<(), StorageError> {
     Ok(())
 }

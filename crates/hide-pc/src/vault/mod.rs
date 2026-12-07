@@ -31,6 +31,7 @@ const SERVICE: &str = "uk.hideapp.hide.identidade";
 /// The name of the identity's item in that service.
 const ACCOUNT: &str = "v1";
 /// The UI tests' items begin so, and only they can be removed.
+#[cfg(debug_assertions)]
 const TEST_PREFIX: &str = "ui-test-";
 
 /// What the system answers when it has no vault: the identity can be neither read nor kept.
@@ -67,7 +68,9 @@ impl VaultIdentityStorage {
     }
 
     /// An item of a UI test's own, beside the identity's, so that the tests never touch the
-    /// person's identity. `None` unless `name` begins with `ui-test-`.
+    /// person's identity. `None` unless `name` begins with `ui-test-`. Only in debug builds: a
+    /// release has no UI tests.
+    #[cfg(debug_assertions)]
     pub fn for_ui_test(name: &str) -> Option<Self> {
         (name.starts_with(TEST_PREFIX) && name.len() > TEST_PREFIX.len()).then(|| {
             VaultIdentityStorage {
@@ -88,7 +91,8 @@ impl VaultIdentityStorage {
     }
 
     /// Removes a UI test's item, so that the test leaves nothing behind. The identity's own item is
-    /// never removed: for it this asks nothing of the system, and says so.
+    /// never removed: for it this asks nothing of the system, and says so. Only in debug builds.
+    #[cfg(debug_assertions)]
     pub fn forget_ui_test_item(&self) -> Result<(), StorageError> {
         if !self.name.starts_with(TEST_PREFIX) {
             return Err("only a UI test's item is ever removed".into());

@@ -75,6 +75,7 @@ pub(super) fn write(name: &str, secret_key: &[u8]) -> Result<(), StorageError> {
     Ok(())
 }
 
+#[cfg(debug_assertions)]
 pub(super) fn forget(name: &str) -> Result<(), StorageError> {
     let Some(service) = connect() else {
         return Ok(());

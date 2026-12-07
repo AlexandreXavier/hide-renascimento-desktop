@@ -13,6 +13,7 @@ use hide_core::{ContactsStorage, StorageError};
 /// The file of the contacts, as on the iPhone and the Mac.
 pub const FILE_NAME: &str = "contactos.json";
 /// The files of the UI tests begin so, and only they can be forgotten.
+#[cfg(debug_assertions)]
 const TEST_FILE_PREFIX: &str = "ui-test-";
 
 /// The contacts kept as one JSON file.
@@ -36,6 +37,8 @@ impl FileContactsStorage {
 
     /// A file of a UI test's own, `<name>.json` in `folder`, so that the tests never read or change
     /// the person's contacts. `None` unless `name` begins with `ui-test-` and is a plain file name.
+    /// Only in debug builds: a release has no UI tests.
+    #[cfg(debug_assertions)]
     pub fn for_ui_test(name: &str, folder: &Path) -> Option<Self> {
         let plain = !name.contains(['/', '\\', ':']) && !name.contains("..");
         (plain && name.starts_with(TEST_FILE_PREFIX) && name.len() > TEST_FILE_PREFIX.len())
@@ -48,7 +51,8 @@ impl FileContactsStorage {
     }
 
     /// Removes a UI test's file, so the test leaves nothing behind. The person's `contactos.json`
-    /// is never removed: for it this does nothing and says so.
+    /// is never removed: for it this does nothing and says so. Only in debug builds.
+    #[cfg(debug_assertions)]
     pub fn forget_ui_test_file(&self) -> Result<(), StorageError> {
         let name = self.file.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if !name.starts_with(TEST_FILE_PREFIX) {

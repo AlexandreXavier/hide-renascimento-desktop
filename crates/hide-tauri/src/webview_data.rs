@@ -23,7 +23,9 @@ pub(crate) fn incognito() -> bool {
 /// The folder WebView2 keeps its browser's files in, while the app runs.
 #[cfg(windows)]
 pub(crate) fn folder() -> std::path::PathBuf {
-    std::env::temp_dir().join("uk.hideapp.hide").join("WebView2")
+    std::env::temp_dir()
+        .join("uk.hideapp.hide")
+        .join("WebView2")
 }
 
 /// Removes WebView2's folder: as the app starts, what a run that did not quit as it should left,

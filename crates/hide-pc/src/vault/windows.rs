@@ -10,8 +10,7 @@ use std::ptr;
 use hide_core::StorageError;
 use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
 use windows_sys::Win32::Security::Credentials::{
-    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW,
-    CredWriteW,
+    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredFree, CredReadW, CredWriteW,
 };
 
 use super::SERVICE;
@@ -82,7 +81,9 @@ pub(super) fn write(name: &str, secret_key: &[u8]) -> Result<(), StorageError> {
     Ok(())
 }
 
+#[cfg(debug_assertions)]
 pub(super) fn forget(name: &str) -> Result<(), StorageError> {
+    use windows_sys::Win32::Security::Credentials::CredDeleteW;
     let target = target(name);
     // SAFETY: the target is a C string.
     if unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) } == 0 {
