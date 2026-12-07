@@ -7,6 +7,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,12 +56,66 @@ export function testEnvironment(extra: Record<string, string> = {}): NodeJS.Proc
 }
 
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
+
+const windows = process.platform === "win32";
+
 /**
- * The port of the next tauri-driver, and the next after it of its native driver. Each driver has
- * ports of its own: the last native driver may hold its port a while after it is stopped. Each file
- * of tests runs in a process of its own, which starts from its own ports.
+ * How long tauri-driver may take to answer: msedgedriver's first start on a fresh Windows runner,
+ * cold, can take a minute.
  */
-let nextPort = 4444 + (process.pid % 400) * 16;
+const START_SECONDS = windows ? 120 : 30;
+
+/** How long one question to tauri-driver's /status may wait for its answer. */
+const STATUS_SECONDS = 5;
+
+/**
+ * Two ports that are free now, for tauri-driver and its native driver: the system chooses them,
+ * both held open at once so they differ, then let go for the drivers.
+ */
+async function freePorts(): Promise<[number, number]> {
+  const servers = [createServer(), createServer()];
+  const ports: number[] = [];
+  try {
+    for (const server of servers) {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      ports.push((server.address() as AddressInfo).port);
+    }
+  } finally {
+    await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+  }
+  return [ports[0]!, ports[1]!];
+}
+
+/** What a failed question said, with its cause: ECONNREFUSED, a timeout… */
+function why(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause as { code?: string; message?: string } | undefined;
+  return cause ? `${error.message} (${cause.code ?? cause.message})` : `${error.name}: ${error.message}`;
+}
+
+/**
+ * Stops `child`, tauri-driver, with the native driver it started and whatever that started: the
+ * whole tree of processes on Windows, the process group on Linux.
+ */
+async function stopTree(child: ChildProcess) {
+  const running = child.exitCode === null && child.signalCode === null;
+  const exited = running ? once(child, "exit") : undefined;
+  if (child.pid === undefined) return;
+  if (windows) {
+    if (running) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"]);
+  } else {
+    // The group outlives a tauri-driver that exited, while the native driver it started runs.
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      if (running) child.kill();
+    }
+  }
+  await exited;
+}
 
 /** tauri-driver, and through it the native driver, with the environment the app inherits. */
 export class Driver {
@@ -72,47 +127,58 @@ export class Driver {
     this.url = `http://127.0.0.1:${port}`;
   }
 
+  /** tauri-driver, started; once more if the first start fails, as a cold runner's may. */
   static async start(extra: Record<string, string> = {}): Promise<Driver> {
+    try {
+      return await Driver.startOnce(extra);
+    } catch (error) {
+      console.error(`${why(error)}: starting tauri-driver once more`);
+      return Driver.startOnce(extra);
+    }
+  }
+
+  private static async startOnce(extra: Record<string, string>): Promise<Driver> {
     // CI may name the native driver, to have it write its log.
     const native = process.env.HIDE_E2E_NATIVE_DRIVER;
-    const port = nextPort;
-    nextPort += 2;
+    const [port, nativePort] = await freePorts();
     const args = [
-      ...["--port", String(port), "--native-port", String(port + 1)],
+      ...["--port", String(port), "--native-port", String(nativePort)],
       ...(native ? ["--native-driver", native] : []),
     ];
     const child = spawn("tauri-driver", args, {
       env: testEnvironment(extra),
       stdio: ["ignore", "inherit", "inherit"],
+      // On Linux, a process group of its own, which stopTree stops whole.
+      detached: !windows,
     });
     let failure: Error | undefined;
     child.on("error", (error) => (failure = error));
     const driver = new Driver(child, port);
-    const deadline = Date.now() + 30_000;
+    const where = `on ports ${port} and ${nativePort}`;
+    const deadline = Date.now() + START_SECONDS * 1000;
+    let last = "no answer yet";
     while (Date.now() < deadline) {
-      if (failure) throw new Error(`tauri-driver did not start: ${failure.message}`);
-      if (child.exitCode !== null) throw new Error(`tauri-driver exited with ${child.exitCode}`);
+      if (failure) throw new Error(`tauri-driver did not start ${where}: ${failure.message}`);
+      if (child.exitCode !== null) {
+        await stopTree(child);
+        throw new Error(`tauri-driver exited with ${child.exitCode} ${where}; /status said: ${last}`);
+      }
       try {
-        if ((await fetch(`${driver.url}/status`)).ok) return driver;
-      } catch {
-        // Not listening yet.
+        const status = await fetch(`${driver.url}/status`, { signal: AbortSignal.timeout(STATUS_SECONDS * 1000) });
+        if (status.ok) return driver;
+        last = `${status.status} ${await status.text()}`;
+      } catch (error) {
+        last = why(error);
       }
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    child.kill();
-    throw new Error("tauri-driver did not start");
+    await stopTree(child);
+    throw new Error(`tauri-driver did not start in ${START_SECONDS} s ${where}; /status said: ${last}`);
   }
 
   /** Stops tauri-driver and the native driver it started. */
   async stop() {
-    if (this.process.exitCode !== null) return;
-    const exited = once(this.process, "exit");
-    if (process.platform === "win32") {
-      spawnSync("taskkill", ["/PID", String(this.process.pid), "/T", "/F"]);
-    } else {
-      this.process.kill();
-    }
-    await exited;
+    await stopTree(this.process);
     await appClosed();
   }
 
