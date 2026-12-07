@@ -2,11 +2,15 @@
 //! disco»). It runs incognito: on Linux, WebKitGTK's data is an ephemeral context's, in memory; on
 //! Windows, WebView2 is InPrivate, and its covers, results and messages stay in memory too.
 //!
-//! WebView2 still needs a folder of its own for its browser's files (its Local State, crash
-//! reports, GPU caches). It gets one in the temporary folder, removed when the app quits and, had
-//! it not quit as it should, when it starts again; while the app runs, none of what the person
-//! hides or reveals is in it. On Linux nothing is kept: Tauri makes an empty folder in the account's
-//! data folder, and the webview writes nothing there.
+//! The webview still keeps files of its own: on Windows, WebView2's browser's (its Local State,
+//! crash reports, GPU caches); on Linux, the salts and HSTS list of the WebKit context Tauri makes
+//! beside the ephemeral one. They are kept in a folder of the app's own, never in the account's
+//! data folder: on Linux in the session's runtime folder when it is in memory, else, and on
+//! Windows, in the temporary folder. It is removed when the app quits and, had it not quit as it
+//! should, when it starts again; while the app runs, none of what the person hides or reveals is
+//! in it.
+
+use std::path::PathBuf;
 
 /// Whether the webview runs incognito: always, but for a debug build driven by WebKitGTK's
 /// WebDriver for the UI tests on Linux. That driver drives only the context Tauri makes, which an
@@ -20,28 +24,27 @@ pub(crate) fn incognito() -> bool {
     true
 }
 
-/// The folder WebView2 keeps its browser's files in, while the app runs.
-#[cfg(windows)]
-pub(crate) fn folder() -> std::path::PathBuf {
-    std::env::temp_dir()
-        .join("uk.hideapp.hide")
-        .join("WebView2")
+/// The folder the webview keeps its own files in, while the app runs.
+pub(crate) fn folder() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    if let Some(runtime) = crate::drag_out::runtime() {
+        return runtime.join("uk.hideapp.hide").join("WebKit");
+    }
+    let name = if cfg!(windows) { "WebView2" } else { "WebKit" };
+    std::env::temp_dir().join("uk.hideapp.hide").join(name)
 }
 
-/// Removes WebView2's folder: as the app starts, what a run that did not quit as it should left,
-/// and as it quits, its own. WebView2's processes may take a moment to let go of their files as
-/// the window closes: the removal is tried for a few seconds.
+/// Removes the webview's folder: as the app starts, what a run that did not quit as it should
+/// left, and as it quits, its own. The webview's processes may take a moment to let go of their
+/// files as the window closes: the removal is tried for a few seconds.
 pub(crate) fn remove() {
-    #[cfg(windows)]
-    {
-        let folder = folder();
-        for _ in 0..50 {
-            match std::fs::remove_dir_all(&folder) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                }
-                _ => return,
+    let folder = folder();
+    for _ in 0..50 {
+        match std::fs::remove_dir_all(&folder) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                std::thread::sleep(std::time::Duration::from_millis(100));
             }
+            _ => return,
         }
     }
 }

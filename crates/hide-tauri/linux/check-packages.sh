@@ -97,10 +97,12 @@ ok "HIDE starts with an image and stays open"
 ok "the window shows the image it opened: $with colours, $without without it"
 rm -f "$screen"
 
-# «Nada de dados no disco»: the webview is incognito, an ephemeral WebKitGTK context in memory. In
-# the folders where WebKitGTK would keep the app's data and caches (Tauri's, and its own by the
-# program's name) there is no file, and no file written while the app ran holds the message it
-# revealed (IMAGE.PNG is the HIDE web's aberta.png: «Mensagem aberta — …») nor the image.
+# «Nada de dados no disco»: the webview is incognito, an ephemeral WebKitGTK context in memory, and
+# the files of WebKit's own (salts, HSTS) are in the session's runtime folder, in memory
+# (src/webview_data.rs). In the folders where WebKitGTK would keep the app's data and caches
+# (Tauri's, and its own by the program's name) there is no file, and no file written while the app
+# ran holds the message it revealed (IMAGE.PNG is the HIDE web's aberta.png: «Mensagem aberta — …»)
+# nor the image.
 for folder in "$HOME/.local/share/uk.hideapp.hide" "$HOME/.cache/uk.hideapp.hide" \
   "$HOME/.local/share/hide-tauri" "$HOME/.cache/hide-tauri"; do
   kept=$(find "$folder" -type f 2> /dev/null || true)

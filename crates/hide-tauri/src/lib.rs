@@ -203,11 +203,8 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
     let config = app.config().app.windows.first().cloned();
     let config = config.expect("tauri.conf.json describes the window");
     let mut window = tauri::WebviewWindowBuilder::from_config(app, &config)?
-        .incognito(webview_data::incognito());
-    #[cfg(windows)]
-    {
-        window = window.data_directory(webview_data::folder());
-    }
+        .incognito(webview_data::incognito())
+        .data_directory(webview_data::folder());
     #[cfg(all(windows, debug_assertions))]
     if let Some(arguments) = webdriver_arguments() {
         window = window.additional_browser_args(&arguments);

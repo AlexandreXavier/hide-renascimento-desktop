@@ -47,7 +47,7 @@ impl Dragged {
 
 /// The runtime folder of the session, on Linux, when it is in memory.
 #[cfg(target_os = "linux")]
-fn runtime() -> Option<std::path::PathBuf> {
+pub(crate) fn runtime() -> Option<std::path::PathBuf> {
     runtime_file::runtime_folder(std::env::var_os("XDG_RUNTIME_DIR"), runtime_file::in_memory)
 }
 
