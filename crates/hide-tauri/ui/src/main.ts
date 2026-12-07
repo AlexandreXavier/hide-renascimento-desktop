@@ -2,21 +2,27 @@
 // list, chosen with a click, Ctrl+1, Ctrl+2 and Ctrl+3, or the arrows on the tabs. Each section
 // keeps what it has while another is shown: it is only hidden.
 //
+// The menus of the window do what the keys do: Ficheiro opens and saves, Secções chooses a section,
+// and Ajuda opens the support page (also F1) or shows «Acerca da HIDE».
+//
 // The texts are in the system's language, which the app asks for before the window is shown. An
 // image opened on a command line, at launch or later, opens in Extrair, and the other sections
 // keep what they have.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import * as about from "./about.ts";
 import * as addContact from "./add-contact.ts";
 import * as contacts from "./contacts.ts";
 import * as extract from "./extract.ts";
 import * as hide from "./hide.ts";
+import * as menus from "./menus.ts";
 import * as myCode from "./my-code.ts";
 import {
-  commandForShortcut,
+  actionForMenuItem,
+  actionForShortcut,
   sections,
-  sectionForShortcut,
   sectionNextTo,
+  type Action,
   type Command,
   type Section,
 } from "./sections.ts";
@@ -24,6 +30,9 @@ import { speak, translatePage } from "./text.ts";
 
 /** The event of an image opened on a command line while the window is open. */
 const IMAGE_OPENED = "imagem-aberta";
+
+/** The event of an item of the window's menus chosen (menus.ts). */
+const MENU = "menu";
 
 const tab = (section: Section) => document.getElementById(`separador-${section}`) as HTMLButtonElement;
 const panel = (section: Section) => document.getElementById(section) as HTMLElement;
@@ -135,41 +144,63 @@ function dialogCommand(command: Command | undefined): boolean {
   }
 }
 
+/**
+ * Does `action`, from a key typed into `target` or an item of the menus; whether it did something.
+ * A dialog keeps the window as it is until it closes: no other section, nothing behind it, and no
+ * second dialog; Ajuda still opens.
+ */
+function perform(action: Action, target: EventTarget | null): boolean {
+  if (action === "ajuda") {
+    void invoke("help");
+    return true;
+  }
+  const dialogOpen = document.querySelector("dialog[open]") !== null;
+  if (action === "acerca") {
+    if (!dialogOpen) void about.show();
+    return true;
+  }
+  if ("section" in action) {
+    if (!dialogOpen) choose(action.section);
+    return true;
+  }
+  const { command } = action;
+  if ((command === "colar" || command === "copiar") && takesText(target)) return false;
+  if (dialogOpen) return dialogCommand(command);
+  return chosen === "extrair"
+    ? extractCommand(command)
+    : chosen === "ocultar"
+      ? hideCommand(command)
+      : contactsCommand(command);
+}
+
+/**
+ * The action a key last did, and when. A key that is also an item's may reach both the window and
+ * the menus, as it can on Windows: the menus' does not do it again.
+ */
+let lastKeyed: { action: string; at: number } | undefined;
+
 document.addEventListener("keydown", (event) => {
-  // A dialog keeps the window as it is until it closes: no other section, nothing behind it.
-  if (document.querySelector("dialog[open]")) {
-    if (sectionForShortcut(event) !== undefined) {
-      event.preventDefault();
-      return;
-    }
-    const command = commandForShortcut(event);
-    if ((command === "colar" || command === "copiar") && takesText(event.target)) return;
-    if (dialogCommand(command)) event.preventDefault();
-    return;
-  }
-  const section = sectionForShortcut(event);
-  if (section !== undefined) {
-    event.preventDefault();
-    choose(section);
-    return;
-  }
   // Esc closes the result of Ocultar, as it leaves a sheet.
-  if (event.key === "Escape" && chosen === "ocultar" && hide.showsResult()) {
+  if (event.key === "Escape" && !document.querySelector("dialog[open]") && chosen === "ocultar" && hide.showsResult()) {
     event.preventDefault();
     void hide.closeResult();
     return;
   }
-  const command = commandForShortcut(event);
-  if (command === undefined) return;
-  if ((command === "colar" || command === "copiar") && takesText(event.target)) return;
-  const done =
-    chosen === "extrair"
-      ? extractCommand(command)
-      : chosen === "ocultar"
-        ? hideCommand(command)
-        : contactsCommand(command);
-  if (done) event.preventDefault();
+  const action = actionForShortcut(event);
+  if (action === undefined) return;
+  if (perform(action, event.target)) {
+    event.preventDefault();
+    lastKeyed = { action: JSON.stringify(action), at: Date.now() };
+  }
 });
+
+/** An item of the menus chosen, with a click or with its key. */
+function menuItemChosen(id: string) {
+  const action = actionForMenuItem(id);
+  if (action === undefined) return;
+  const echo = lastKeyed?.action === JSON.stringify(action) && Date.now() - lastKeyed.at < 500;
+  if (!echo) perform(action, document.activeElement);
+}
 
 // A file dropped outside a section that takes it is not opened by the webview.
 for (const name of ["dragover", "drop"]) {
@@ -189,6 +220,8 @@ async function start() {
   addContact.start();
   contacts.start();
   document.documentElement.classList.add("pronta");
+  await listen<string>(MENU, (event) => menuItemChosen(event.payload));
+  await menus.start();
   await listen(IMAGE_OPENED, openedImage);
   await openedImage();
 }

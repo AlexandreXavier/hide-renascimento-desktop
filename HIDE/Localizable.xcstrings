@@ -2662,6 +2662,28 @@
         }
       }
     },
+    "Versão %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão %@"
+          }
+        }
+      }
+    },
     "Acerca da HIDE" : {
       "comment" : "Menu bar of HIDE para Mac",
       "extractionState" : "manual",

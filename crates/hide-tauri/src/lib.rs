@@ -17,18 +17,28 @@
 //! The identity of this PC and this account is in the system's vault, and «O meu código» shows it
 //! ([`identity`]). The contacts are in `contactos.json`, in the account's data folder
 //! ([`contacts`]).
-// Only the calls to the Windows API are unsafe: in the clipboard, the panel of «Guardar…» and the
-// drag out of the window.
+//!
+//! The window has menus, Ficheiro, Secções and Ajuda ([`menu`]): Ajuda opens the support page in
+//! the browser ([`help`]), and «Acerca da HIDE» shows the version and the notices of the
+//! third-party code in the app ([`about`]). It is light or dark as the system is ([`theme`]).
+// Only the calls to the Windows API are unsafe: in the clipboard, the panel of «Guardar…», the
+// drag out of the window, and the browser Ajuda opens.
 #![deny(unsafe_code)]
 
+mod about;
 mod clipboard;
 mod command_line;
 mod contacts;
 mod drag_out;
+mod help;
 mod hide_flow;
 mod hiding;
 mod identity;
+mod menu;
 mod save_panel;
+mod theme;
+#[cfg(debug_assertions)]
+mod ui_test;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -85,7 +95,7 @@ pub fn is_own_page(url: &Url) -> bool {
 pub fn run() {
     let folder = std::env::current_dir().unwrap_or_default();
     let launched = image_on_command_line(std::env::args_os(), &folder);
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // The first plugin: a second launch hands over its command line before anything starts.
         .plugin(tauri_plugin_single_instance::init(
             |app, arguments, folder| {
@@ -102,6 +112,7 @@ pub fn run() {
             },
         ))
         .plugin(own_pages())
+        .on_menu_event(|app, event| menu::chosen(app, event.id().as_ref()))
         .setup(|app| {
             // Only the instance that opens the window: a second launch never touches the vault.
             let identity = identity::MyIdentity::new();
@@ -113,9 +124,21 @@ pub fn run() {
         })
         .manage(Engine(Hide::new(PcDecoder)))
         .manage(Opened(Mutex::new(launched)))
-        .manage(Ocultar::default())
+        .manage(Ocultar::default());
+    #[cfg(debug_assertions)]
+    let builder = builder.manage(ui_test::OpenedLinks::default());
+    builder
         .invoke_handler(tauri::generate_handler![
             languages,
+            about::about,
+            help::help,
+            menu::window_menu,
+            #[cfg(debug_assertions)]
+            ui_test::ui_test_opened_links,
+            #[cfg(debug_assertions)]
+            ui_test::ui_test_menus,
+            #[cfg(debug_assertions)]
+            ui_test::ui_test_choose_menu_item,
             extract,
             opened_image,
             pasted_image,
@@ -172,14 +195,29 @@ async fn on_main_thread<T: Send + 'static>(
 fn open_window(app: &AppHandle) -> tauri::Result<()> {
     let config = app.config().app.windows.first().cloned();
     let config = config.expect("tauri.conf.json describes the window");
-    #[allow(unused_mut)]
     let mut window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
     #[cfg(all(windows, debug_assertions))]
     if let Some(arguments) = webdriver_arguments() {
         window = window.additional_browser_args(&arguments);
     }
-    window.build()?;
+    if let Some(theme) = theme::for_ui_test() {
+        window = window.theme(Some(theme));
+    }
+    #[cfg(debug_assertions)]
+    if let Some((width, height)) = size_for_ui_test() {
+        window = window.inner_size(width, height);
+    }
+    let window = window.build()?;
+    theme::follow_system(&window);
     Ok(())
+}
+
+/// The size of the window a UI test asks for with `HIDE_UI_TEST_WINDOW_SIZE`, such as «480x640».
+#[cfg(debug_assertions)]
+fn size_for_ui_test() -> Option<(f64, f64)> {
+    let size = std::env::var("HIDE_UI_TEST_WINDOW_SIZE").ok()?;
+    let (width, height) = size.split_once('x')?;
+    Some((width.parse().ok()?, height.parse().ok()?))
 }
 
 /// What msedgedriver asks of WebView2 to drive it, when tauri-driver starts a debug build for the

@@ -2,7 +2,14 @@
 // has them with ⌘ (here Ctrl). Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { commandForShortcut, sections, sectionForShortcut, sectionNextTo } from "./sections.ts";
+import {
+  actionForMenuItem,
+  actionForShortcut,
+  commandForShortcut,
+  sections,
+  sectionForShortcut,
+  sectionNextTo,
+} from "./sections.ts";
 
 const key = (code: string, modifiers: Partial<Record<"ctrlKey" | "altKey" | "shiftKey" | "metaKey", boolean>> = {}) => ({
   code,
@@ -76,4 +83,25 @@ test("O and V without Ctrl, or with another modifier, are typed", () => {
 test("Ctrl+S saves and Ctrl+C copies", () => {
   assert.equal(commandForShortcut(key("KeyS", { ctrlKey: true })), "guardar");
   assert.equal(commandForShortcut(key("KeyC", { ctrlKey: true })), "copiar");
+});
+
+// The keys of the window are the menus' too (crates/hide-tauri/src/menu.rs): an item does what
+// its key does.
+test("a key gives a section, a command, or Ajuda with F1", () => {
+  assert.deepEqual(actionForShortcut(key("Digit2", { ctrlKey: true })), { section: "extrair" });
+  assert.deepEqual(actionForShortcut(key("KeyS", { ctrlKey: true })), { command: "guardar" });
+  assert.equal(actionForShortcut(key("F1")), "ajuda");
+  assert.equal(actionForShortcut(key("F1", { shiftKey: true })), undefined);
+  assert.equal(actionForShortcut(key("KeyA")), undefined);
+});
+
+test("each item of the menus does what its key does", () => {
+  assert.deepEqual(actionForMenuItem("abrir"), { command: "abrir" });
+  assert.deepEqual(actionForMenuItem("guardar"), { command: "guardar" });
+  assert.deepEqual(actionForMenuItem("ocultar"), { section: "ocultar" });
+  assert.deepEqual(actionForMenuItem("extrair"), { section: "extrair" });
+  assert.deepEqual(actionForMenuItem("contactos"), { section: "contactos" });
+  assert.equal(actionForMenuItem("ajuda-da-hide"), "ajuda");
+  assert.equal(actionForMenuItem("acerca"), "acerca");
+  assert.equal(actionForMenuItem("colar"), undefined, "not an item of the menus");
 });

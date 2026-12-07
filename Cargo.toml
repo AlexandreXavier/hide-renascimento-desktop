@@ -199,6 +199,9 @@ tauri-plugin-single-instance = "=2.5.5"
 # and the same version the one instance of the app already brings in; the session with the service
 # is encrypted with RustCrypto's crates. Nothing of C, and no libsecret, is linked.
 secret-service = { version = "=5.2.0", default-features = false, features = ["rt-async-io-crypto-rust"] }
+# hide-tauri: the desktop portal's light or dark style on Linux, over the same zbus 5 that the one
+# instance of the app and the Secret Service already bring in.
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 # What the interface sends and gets back.
 serde = { version = "=1.0.229", features = ["derive"] }
 # The languages the system prefers, which choose the app's: Portuguese, English or Spanish.
@@ -213,6 +216,7 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_System_Memory",
     "Win32_System_Ole",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 # The result of Ocultar dragged out as a virtual file (OLE's IDataObject and IDropSource), and the
 # panel of «Guardar…» (IFileSaveDialog): COM, the same version as Tauri's.

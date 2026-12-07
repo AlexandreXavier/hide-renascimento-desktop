@@ -43,7 +43,7 @@ With the secret, Tauri's `signCommand` runs `crates/hide-tauri/windows/sign.ps1`
 
 What no runner can do. Use the installers of the run of the tag (`gh run download <run> -n hide-pc-<version>`).
 
-1. **The tests pass.** CI is green on the commit of the tag (`check` and `release-pc`).
+1. **The tests pass.** CI is green on the commit of the tag (`check` and `release-pc`). Among them, `scripts/notices-pc.sh --check` says whether the notices of «Acerca da HIDE» (`crates/hide-tauri/notices.txt`) still match the crates and npm packages; when a dependency changed, `scripts/notices-pc.sh` writes them again (it needs cargo-about and `npm ci` in `crates/hide-tauri/ui`).
 2. **Images in both directions, open and addressed,** with HIDE web, HIDE para Mac and HIDE para iPhone e iPad: hide a message on the PC and reveal it in each, and hide one in each and reveal it on the PC. At least one image through WhatsApp for Windows, which recompresses it as a JPEG. Compare the 30-digit verification number of a contact on both sides.
 3. **The virtual machines: Windows 10, Windows 11 and Ubuntu 22.04,** each clean, then with HIDE 4.x installed:
    - Install, open HIDE, create an identity, save a contact, quit, install the same setup.exe or package again (and, from 6.0.1 on, the previous version and then this one): the identity and the contact are kept. HIDE 4.x still opens, from its own «HIDE» shortcut.
@@ -52,6 +52,7 @@ What no runner can do. Use the installers of the run of the tag (`gh run downloa
    - **Paste** an image copied from the browser and from a screenshot into Ocultar and Extrair, and copy the result into WhatsApp.
    - **«Abrir com» → HIDE** on a PNG and a JPEG, with HIDE closed and with it open: the image opens in Extrair, in the window there; PNG and JPEG still open in the app they opened in before.
    - **The screen reader:** Narrator and NVDA on Windows, Orca on Ubuntu, reading every control and image, and everything done with the keyboard alone.
+   - **The menus, Ajuda and the mode:** Ctrl+1/2/3, Ctrl+O, Ctrl+S and F1 do what their menu items do, once. «Ajuda da HIDE» opens hideapp.uk/support/windows or /support/linux in the browser. With the system switched to dark mode and back (on Ubuntu, in Settings → Appearance), the window follows while it is open.
    - On Ubuntu without a Secret Service (a minimal session): open messages still hide and reveal, and «O meu código» says why there is no identity.
    - Uninstall: HIDE and its shortcuts go, 4.x stays.
 

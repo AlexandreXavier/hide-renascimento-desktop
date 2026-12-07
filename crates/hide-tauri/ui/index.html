@@ -211,6 +211,20 @@
         </div>
       </form>
     </dialog>
+    <!-- «Acerca da HIDE», from the Ajuda menu (src/about.ts): the version, the copyright, and the
+         notices of the third-party code in the app, which the keyboard scrolls once on them. -->
+    <dialog id="dialogo-acerca" class="acerca" data-tr-label="Acerca da HIDE" aria-describedby="versao-da-hide">
+      <form method="dialog" class="bloco">
+        <h2>HIDE</h2>
+        <p id="versao-da-hide"></p>
+        <p id="direitos-da-hide" class="secundario"></p>
+        <p id="titulo-dos-avisos" data-tr="Esta app inclui código de terceiros, com estas licenças:"></p>
+        <pre id="avisos-de-licencas" class="avisos" tabindex="0" role="region" aria-labelledby="titulo-dos-avisos"></pre>
+        <div class="accoes">
+          <button type="submit" id="fechar-acerca" value="fechar" autofocus data-tr="Fechar"></button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="dialogo-apagar-contacto" aria-labelledby="titulo-apagar-contacto" aria-describedby="texto-apagar-contacto">
       <form method="dialog" class="bloco">
         <h2 id="titulo-apagar-contacto" data-tr="Apagar este contacto?"></h2>

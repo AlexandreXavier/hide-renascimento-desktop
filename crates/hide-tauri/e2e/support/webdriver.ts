@@ -236,7 +236,67 @@ export class Session {
   executeAsync<T>(script: string, ...args: unknown[]): Promise<T> {
     return this.command("POST", "/execute/async", { script, args });
   }
+
+  /**
+   * Presses `keys` on the keyboard, as a person does, through the system's driver: each a key of
+   * WebDriver (Key.TAB…), with `modifiers` held down while they are pressed.
+   */
+  async press(keys: string[], modifiers: string[] = []) {
+    const actions = [
+      ...modifiers.map((value) => ({ type: "keyDown", value })),
+      ...keys.flatMap((value) => [
+        { type: "keyDown", value },
+        { type: "keyUp", value },
+      ]),
+      ...[...modifiers].reverse().map((value) => ({ type: "keyUp", value })),
+    ];
+    await this.command("POST", "/actions", { actions: [{ type: "key", id: "teclado", actions }] });
+    await this.command("DELETE", "/actions");
+  }
+
+  /**
+   * The accessible name and role the webview gives the element `css`, as a screen reader reads
+   * them; undefined where the driver cannot tell them.
+   */
+  async accessible(css: string): Promise<{ name: string; role: string } | undefined> {
+    const element = await this.find(css);
+    try {
+      const name = await this.command("GET", `/element/${element[ELEMENT]}/computedlabel`);
+      const role = await this.command("GET", `/element/${element[ELEMENT]}/computedrole`);
+      return { name, role };
+    } catch (error) {
+      if (/unknown command|unsupported|not implemented|unknown method/i.test(String(error))) return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * Calls the app's command `name`, as the interface does. The commands `ui_test_…` exist only in
+   * a debug build, for these tests.
+   */
+  async invoke<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+    const answer = await this.executeAsync<{ value?: T; error?: string }>(
+      `const done = arguments[arguments.length - 1];
+       window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1]).then(
+         (value) => done({ value }),
+         (error) => done({ error: String(error) }),
+       );`,
+      name,
+      args,
+    );
+    if (answer.error !== undefined) throw new Error(`${name}: ${answer.error}`);
+    return answer.value as T;
+  }
 }
+
+/** The keys of WebDriver the tests press. */
+export const Key = {
+  TAB: "",
+  SHIFT: "",
+  CONTROL: "",
+  ESCAPE: "",
+  F1: "",
+};
 
 /**
  * What `read` gives once `accept` takes it, within `seconds`; else the test fails with what it

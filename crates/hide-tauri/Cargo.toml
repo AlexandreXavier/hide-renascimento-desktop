@@ -21,6 +21,7 @@ sys-locale.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk.workspace = true
+zbus.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

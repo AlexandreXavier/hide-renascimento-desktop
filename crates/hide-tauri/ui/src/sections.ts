@@ -45,6 +45,37 @@ export function commandForShortcut(key: Key): Command | undefined {
   }
 }
 
+/**
+ * What a key or an item of the window's menus does: choose a section, a command of the section
+ * shown, open the support page (Ajuda), or show «Acerca da HIDE».
+ */
+export type Action = { section: Section } | { command: Command } | "ajuda" | "acerca";
+
+/** What a key does: Ctrl and a number, a command with Ctrl, or F1 for Ajuda; else nothing. */
+export function actionForShortcut(key: Key): Action | undefined {
+  const section = sectionForShortcut(key);
+  if (section !== undefined) return { section };
+  const command = commandForShortcut(key);
+  if (command !== undefined) return { command };
+  const modified = key.ctrlKey || key.altKey || key.shiftKey || key.metaKey;
+  return key.code === "F1" && !modified ? "ajuda" : undefined;
+}
+
+/** What the item `id` of the window's menus does (crates/hide-tauri/src/menu.rs). */
+export function actionForMenuItem(id: string): Action | undefined {
+  switch (id) {
+    case "abrir":
+    case "guardar":
+      return { command: id };
+    case "ajuda-da-hide":
+      return "ajuda";
+    case "acerca":
+      return "acerca";
+    default:
+      return (sections as readonly string[]).includes(id) ? { section: id as Section } : undefined;
+  }
+}
+
 /** The section whose tab an arrow, Home or End moves to from `section`'s, or none. */
 export function sectionNextTo(section: Section, key: string): Section | undefined {
   const index = sections.indexOf(section);

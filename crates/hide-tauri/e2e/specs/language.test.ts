@@ -1,10 +1,11 @@
 // The window speaks the system's language, as LanguageUITests checks on the Mac: Portuguese, English
 // or Spanish, with the texts of HIDE/Localizable.xcstrings, and English on a system in any other.
 // A debug build takes the language from HIDE_UI_TEST_LANGUAGE: Windows has none for one program.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Driver, eventually, webImage } from "../support/webdriver.ts";
+import { photo, testFolder } from "../support/images.ts";
 
 const catalog = JSON.parse(
   readFileSync(new URL("../../../../HIDE/Localizable.xcstrings", import.meta.url), "utf8"),
@@ -67,3 +68,36 @@ test("the glossary's word for Extrair is Reveal in English and Extraer in Spanis
   assert.equal(translated("Extrair", "en"), "Reveal");
   assert.equal(translated("Extrair", "es"), "Extraer");
 });
+
+// Numbers are written as the system writes them in the app's language, as on the Mac: the room a
+// photo of 2000 × 1500 has for a message, 2378 bytes.
+const ROOM = "Escreva a mensagem a ocultar. Cabem %@ bytes nesta imagem.";
+const files = testFolder();
+after(() => files.remove());
+
+for (const [system, language, written] of [
+  ["en-GB", "en", "2,378"],
+  ["es-ES", "es", "2378"],
+  ["pt-PT", "pt-PT", "2378"],
+  ["es-MX", "es", "2,378"],
+  ["fr-FR", "en", "2,378"],
+]) {
+  test(`a system in ${system} writes the room in an image as ${written}`, async () => {
+    const driver = await Driver.start({ HIDE_UI_TEST_LANGUAGE: system });
+    try {
+      const session = await driver.launch();
+      try {
+        await session.type("#ocultar-ficheiro", photo(files.folder, 2000, 1500));
+        const room = await eventually(
+          () => session.execute<string>(`return document.getElementById("ocultar-espaco").textContent;`),
+          (room) => /\d/.test(room),
+        );
+        assert.equal(room, translated(ROOM, language).replace("%@", written));
+      } finally {
+        await session.close();
+      }
+    } finally {
+      await driver.stop();
+    }
+  });
+}
