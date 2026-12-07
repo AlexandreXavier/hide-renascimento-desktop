@@ -7,7 +7,15 @@
 #
 # Needs sudo, docker, rpm, desktop-file-utils, xvfb and dbus. Fails at the first thing that is not
 # as it should be.
+#
+# It installs and removes HIDE and writes contacts of its own in ~/.local/share/hide, where a
+# person's are: it runs only on a CI runner, which GitHub Actions marks with GITHUB_ACTIONS=true.
 set -euo pipefail
+
+if [ "${GITHUB_ACTIONS:-}" != true ]; then
+  echo "$(basename "$0") runs only on a CI runner (GITHUB_ACTIONS=true): it installs HIDE and replaces the contacts of whoever runs it" >&2
+  exit 1
+fi
 
 deb=$(realpath "$1"); rpm=$(realpath "$2"); image=$(realpath "$3"); version=$4
 binary=/usr/bin/hide-tauri

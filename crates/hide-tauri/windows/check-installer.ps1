@@ -5,12 +5,22 @@
 #   pwsh -NoProfile -File crates/hide-tauri/windows/check-installer.ps1 SETUP.EXE IMAGE.PNG VERSION
 #
 # Fails at the first thing that is not as it should be.
+#
+# It installs and uninstalls HIDE, replaces a HIDE 4.x's HIDE.exe and the app chosen for PNG, and
+# writes an identity and contacts of its own where a person's are (the Credential Manager's
+# uk.hideapp.hide.identidade/v1, and %APPDATA%\HIDE\contactos.json): it runs only on a CI runner,
+# which GitHub Actions marks with GITHUB_ACTIONS=true.
 param(
   [Parameter(Mandatory)][string] $Setup,
   [Parameter(Mandatory)][string] $Image,
   [Parameter(Mandatory)][string] $Version
 )
 $ErrorActionPreference = 'Stop'
+
+if ($env:GITHUB_ACTIONS -ne 'true') {
+  [Console]::Error.WriteLine("$(Split-Path -Leaf $PSCommandPath) runs only on a CI runner (GITHUB_ACTIONS=true): it installs HIDE and replaces the identity and contacts of whoever runs it")
+  exit 1
+}
 
 function Check([bool] $ok, [string] $what) {
   if (-not $ok) { throw "FAILED: $what" }
@@ -43,6 +53,16 @@ function OpenWith([string] $extension) {
   if ($key) { $key.GetValueNames() } else { @() }
 }
 $identity = 'uk.hideapp.hide.identidade/v1'
+
+# The app the person chose for an extension in «Abrir com → Escolher outra aplicação», where Windows
+# keeps it, under Explorer's FileExts: its ProgId, or none.
+$fileExts = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts'
+function UserChoiceOf([string] $extension) {
+  $key = Get-Item "$fileExts\$extension\UserChoice" -ErrorAction SilentlyContinue
+  if ($key) { $key.GetValue('ProgId') } else { $null }
+}
+$choices = @{}
+foreach ($extension in $extensions) { $choices[$extension] = UserChoiceOf $extension }
 
 # HIDE 4.x, as electron-builder installs it for one user, and the person's own choice for PNG.
 $old = Join-Path $env:LOCALAPPDATA 'Programs\HIDE\HIDE.exe'
@@ -81,7 +101,8 @@ function Kept([string] $after) {
   Check ((Get-Item "$classes\.png").GetValue('') -eq 'hide4.test.png') "the app chosen for PNG is the person's $after"
   Check ((DefaultOf ".jpg") -eq $jpgDefault) "the app for JPEG is unchanged $after"
   foreach ($extension in $extensions) {
-    Check (-not (Test-Path "$classes\$extension\UserChoice")) "no choice of app is made for $extension $after"
+    $choice = UserChoiceOf $extension
+    Check (($choice -eq $choices[$extension]) -and ($choice -ne $progId)) "the person's choice of app for $extension is unchanged ($choice) $after"
   }
 }
 
