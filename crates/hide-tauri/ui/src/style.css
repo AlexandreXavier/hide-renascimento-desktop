@@ -71,6 +71,10 @@ main {
   flex-direction: column;
 }
 
+.seccao.com-paginas[hidden] {
+  display: none;
+}
+
 .pagina {
   flex: 1;
   display: grid;

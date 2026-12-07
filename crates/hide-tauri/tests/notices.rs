@@ -8,8 +8,7 @@
 //! interface's node_modules (npm ci): without them, they say so and pass.
 
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::PathBuf;
 
 fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -194,6 +193,8 @@ fn hide_para_mac_keeps_its_own_notices() {
 #[cfg(unix)]
 mod script {
     use super::*;
+    use std::path::Path;
+    use std::process::{Command, Output};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// A copy of what the notices are made from, in a folder of its own, removed when dropped.

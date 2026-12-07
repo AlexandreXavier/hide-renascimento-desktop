@@ -8,6 +8,10 @@ use tauri::AppHandle;
 
 const NOTICES: &str = include_str!("../notices.txt");
 
+/// The app's configuration as written: the one Tauri builds in leaves out what only the bundler
+/// reads, the copyright among it.
+const CONFIG: &str = include_str!("../tauri.conf.json");
+
 /// What «Acerca da HIDE» shows.
 #[derive(Serialize)]
 pub(crate) struct About {
@@ -20,7 +24,26 @@ pub(crate) struct About {
 pub(crate) fn about(app: AppHandle) -> About {
     About {
         version: app.package_info().version.to_string(),
-        copyright: app.config().bundle.copyright.clone(),
+        copyright: copyright(),
         notices: NOTICES,
+    }
+}
+
+/// The copyright that tauri.conf.json gives the installers.
+fn copyright() -> Option<String> {
+    let config: serde_json::Value = serde_json::from_str(CONFIG).ok()?;
+    Some(config["bundle"]["copyright"].as_str()?.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_copyright_is_the_installers_one() {
+        assert_eq!(
+            copyright().as_deref(),
+            Some("© 2026 José Alexandre Almeida Xavier")
+        );
     }
 }

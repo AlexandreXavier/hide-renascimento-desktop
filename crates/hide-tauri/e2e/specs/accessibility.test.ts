@@ -46,7 +46,7 @@ interface Chosen {
 
 const CHOSEN = `
   const tabs = [...document.querySelectorAll("[role=tab]")];
-  const shown = [...document.querySelectorAll("[role=tabpanel]")].filter((panel) => !panel.hidden);
+  const shown = [...document.querySelectorAll("[role=tabpanel]")].filter((panel) => panel.getClientRects().length > 0);
   const label = shown[0]?.getAttribute("aria-labelledby");
   return {
     selected: tabs.filter((tab) => tab.getAttribute("aria-selected") === "true").map((tab) => tab.id),
@@ -101,7 +101,7 @@ const REACHABLE = `
   );
   return [...candidates]
     .filter((element) => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length > 0)
-    .filter((element) => !element.closest("[hidden], dialog:not([open]), [inert]"))
+    .filter((element) => !element.closest("[inert]"))
     .map((element) => element.id || element.tagName.toLowerCase() + ":" + element.textContent.trim());`;
 
 const focusedOne = `
@@ -179,7 +179,7 @@ const UNNAMED = `
     "button, select, textarea, input:not([type=file]), img, [role=img], [role=tab], [role=tabpanel], [role=region], [role=tablist], progress, dialog[open]",
   );
   return [...elements]
-    .filter((element) => element.getClientRects().length > 0 && !element.closest("[hidden], dialog:not([open])"))
+    .filter((element) => element.getClientRects().length > 0)
     .filter((element) => !named(element).trim())
     .map((element) => element.id || element.outerHTML.slice(0, 80));`;
 
