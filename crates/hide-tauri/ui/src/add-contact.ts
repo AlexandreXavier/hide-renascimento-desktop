@@ -1,5 +1,6 @@
 // «Adicionar contacto», as on the Mac (crates/hide-app/src/sections/add_contact.rs): a code and a
-// name, saved as a contact. Contactos shows it in its column; Ocultar can show the same form.
+// name, saved as a contact. Contactos shows it in its column; Ocultar and Extrair show the same form
+// over the window, in a dialog (`ask`).
 //
 // It takes a link, a code alone or any text that holds one, pasted or typed. The app checks the
 // code as soon as it changes, and the name is asked for only once the code can be saved: an invalid
@@ -38,6 +39,7 @@ const problem = element<HTMLElement>("problema-do-codigo");
 const name = element<HTMLInputElement>("nome-do-contacto");
 const failure = element<HTMLElement>("falha-ao-guardar");
 const save = element<HTMLButtonElement>("guardar-contacto");
+const dialog = element<HTMLDialogElement>("dialogo-adicionar-contacto");
 
 /** Runs once the form closes: with the contact saved, or with nothing for «Cancelar». */
 let done: ((saved: Contact | null) => void) | undefined;
@@ -77,6 +79,11 @@ export function start() {
     if (event.key !== "Escape") return;
     event.preventDefault();
     finish(null);
+  });
+  // Esc on the dialog itself is «Cancelar» too: the form goes back to Contactos.
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
   });
   // Words go into the field; an image, or a file, is read for its QR.
   form.addEventListener("paste", (event) => {
@@ -120,6 +127,30 @@ export function open(text: string | undefined, whenDone: (saved: Contact | null)
   updateSave();
   if (text) check(true);
   code.focus();
+}
+
+/**
+ * Opens the form over the window, in a dialog, as the Mac's sheet: from Ocultar («Adicionar
+ * contacto…» beside «Para») and from Extrair («Guardar como contacto», with the sender's code). A
+ * form open in Contactos is cancelled first; the form goes back there once it is saved or cancelled,
+ * and `whenDone` runs then.
+ */
+export function ask(text: string | undefined, whenDone: (saved: Contact | null) => void) {
+  close();
+  const home = form.parentElement!;
+  const next = form.nextSibling;
+  dialog.append(form);
+  dialog.showModal();
+  open(text, (saved) => {
+    dialog.close();
+    home.insertBefore(form, next);
+    whenDone(saved);
+  });
+}
+
+/** Whether the form is open in its dialog, over Ocultar or Extrair. */
+export function isAsking(): boolean {
+  return dialog.open;
 }
 
 /** Closes the form with nothing saved, as «Cancelar». */

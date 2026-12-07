@@ -2594,6 +2594,30 @@
         }
       }
     },
+    "Uma mensagem destinada mostra ao destinatário quem a enviou, por isso é criada a identidade deste PC." : {
+      "comment" : "HIDE para Windows and HIDE para Linux, before the first addressed message: why the identity of this PC is created. The text that follows says it belongs to this PC and to the person's own login on it (ADR-0008)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An addressed message shows the recipient who sent it, so this PC's identity is created."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mensaje dirigido muestra al destinatario quién lo envió, así que se crea la identidad de este PC."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma mensagem destinada mostra ao destinatário quem a enviou, por isso é criada a identidade deste PC."
+          }
+        }
+      }
+    },
     "Verificado" : {
       "localizations" : {
         "en" : {

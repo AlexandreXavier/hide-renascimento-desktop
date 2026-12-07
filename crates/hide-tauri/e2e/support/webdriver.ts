@@ -23,10 +23,14 @@ export const app = path.join(
 /** An image of the engine's tests, written by the HIDE web. */
 export const webImage = (name: string) => path.join(repository, "crates/hide-macos/tests/fixtures/web", name);
 
-/** The code of one of the HIDE web's test identities: remetente, destinatario or terceira. */
-export function webCode(label: string): string {
+/**
+ * The code of one of the HIDE web's test identities (remetente, destinatario or terceira), or with
+ * `"secretKey"` its secret key, which a debug build keeps as the UI test's identity
+ * (HIDE_UI_TEST_IDENTITY_KEY).
+ */
+export function webCode(label: string, field: "code" | "secretKey" = "code"): string {
   const index = JSON.parse(readFileSync(webImage("index.json"), "utf8"));
-  return index.testIdentities[label].code;
+  return index.testIdentities[label][field];
 }
 
 /**

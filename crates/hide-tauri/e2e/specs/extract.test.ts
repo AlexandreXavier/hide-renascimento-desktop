@@ -14,11 +14,15 @@ interface Shown {
   message: string | null;
   image: { width: number; alt: string } | null;
   copy: string;
+  /** «De …» or «Remetente desconhecido», when an addressed message is shown. */
+  sender: string | null;
 }
 
 const SHOWN = `
   const image = document.getElementById("extrair-imagem");
+  const sender = document.getElementById("extrair-remetente");
   return {
+    sender: sender.hidden || sender.closest("[hidden]") ? null : document.getElementById("remetente").textContent,
     section: document.querySelector("[role=tab][aria-selected=true]").id,
     status: [...document.querySelectorAll("#extrair-estado p")].map((p) => p.textContent),
     message: document.getElementById("extrair-resultado").hidden
@@ -94,6 +98,21 @@ test("a password-protected image explains where it opens", async () => {
       "Esta imagem está protegida por palavra-passe e só se abre na interface histórica da HIDE web.",
     ]);
     assert.equal(window.message, null);
+  });
+});
+
+/**
+ * Addressed to one of the web's test identities; the app here has the UI tests' identity, which is
+ * none.
+ */
+test("a message addressed to someone else says it is not for you, and shows nothing of it", async () => {
+  await opening("destinada.png", async (session) => {
+    const window = await explained(session);
+    assert.equal(window.status.length, 1, JSON.stringify(window.status));
+    assert.ok(window.status[0]!.startsWith("Esta mensagem não é para si"), window.status[0]);
+    assert.ok(window.status[0]!.includes("identidade nova"), "the lost identity must be explained");
+    assert.equal(window.message, null, "no content may be shown, nor copied");
+    assert.equal(window.sender, null, "nobody is named");
   });
 });
 

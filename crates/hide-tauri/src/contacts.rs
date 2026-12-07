@@ -34,6 +34,11 @@ impl MyContacts {
             qr: QrReader::new(PcDecoder),
         }
     }
+
+    /// The contacts, which «Para» and the sender of an addressed message are looked up in.
+    pub(crate) fn contacts(&self) -> &Contacts {
+        &self.contacts
+    }
 }
 
 #[cfg(debug_assertions)]
@@ -144,6 +149,18 @@ async fn off_the_interface<T: Send + 'static>(
 pub(crate) async fn contacts(mine: State<'_, MyContacts>) -> Result<Vec<Shown>, Refusal> {
     off_the_interface(mine, |contacts| {
         Ok(contacts.all()?.into_iter().map(Shown::from).collect())
+    })
+    .await
+}
+
+/// The contact saved with `code`, if one is: who sent an addressed message, as Extrair names them.
+#[tauri::command]
+pub(crate) async fn contact_with_code(
+    mine: State<'_, MyContacts>,
+    code: String,
+) -> Result<Option<Shown>, Refusal> {
+    off_the_interface(mine, move |contacts| {
+        Ok(contacts.contact_with_code(&code)?.map(Shown::from))
     })
     .await
 }

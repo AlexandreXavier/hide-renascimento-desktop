@@ -121,6 +121,8 @@ pub fn run() {
             pasted_image,
             hiding::hide_state,
             hiding::open_cover,
+            hiding::choose_recipient,
+            hiding::follow_contacts,
             hiding::hide_message,
             hiding::result_image,
             hiding::save_result,
@@ -132,6 +134,7 @@ pub fn run() {
             identity::create_identity,
             identity::qr,
             contacts::contacts,
+            contacts::contact_with_code,
             contacts::check_new_code,
             contacts::add_contact,
             contacts::rename_contact,
@@ -218,20 +221,30 @@ struct Message {
     /// The text exactly as it was written.
     text: String,
     addressed: bool,
+    /// The code of whoever addressed it; none for an open message, which names nobody.
+    sender: Option<String>,
 }
 
 /// Extracts the message the image in the request's body carries, the file's own bytes, off the
-/// interface's thread. An error is the engine's code.
+/// interface's thread, as the identity of this PC: an addressed message opens only for the one it
+/// was addressed to, and is `NOT_FOR_YOU` for any other, or before there is one. An error is the
+/// engine's code.
 #[tauri::command]
-async fn extract(request: Request<'_>, engine: State<'_, Engine>) -> Result<Message, String> {
+async fn extract(
+    request: Request<'_>,
+    engine: State<'_, Engine>,
+    identity: State<'_, identity::MyIdentity>,
+) -> Result<Message, String> {
     let file = bytes(request.body()).ok_or_else(|| "INVALID_IMAGE".to_string())?;
     let hide = engine.0.clone();
-    tauri::async_runtime::spawn_blocking(move || hide.extract(&file))
+    let identity = identity.identity().clone();
+    tauri::async_runtime::spawn_blocking(move || hide.extract_as(&file, &identity))
         .await
         .map_err(|_| "INVALID_IMAGE".to_string())?
         .map(|message| Message {
             text: message.text,
             addressed: message.kind == Kind::Addressed,
+            sender: message.sender_code,
         })
         .map_err(|error| error.code().to_string())
 }

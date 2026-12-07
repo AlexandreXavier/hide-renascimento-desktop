@@ -32,6 +32,13 @@
             <input type="file" id="ocultar-ficheiro" class="escondido" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif" />
           </div>
           <div class="coluna">
+            <!-- «Para»: «Qualquer pessoa», for an open message, or a contact, for an addressed one. -->
+            <div class="destinatario">
+              <label for="ocultar-para" data-tr="Para"></label>
+              <select id="ocultar-para" aria-describedby="ocultar-nota-do-destinatario"></select>
+              <button type="button" id="ocultar-adicionar-contacto" data-tr="Adicionar contacto…"></button>
+            </div>
+            <p id="ocultar-nota-do-destinatario" class="secundario" aria-live="polite"></p>
             <label for="mensagem-a-ocultar" data-tr="Mensagem"></label>
             <textarea id="mensagem-a-ocultar" rows="8" spellcheck="false" autocomplete="off" aria-describedby="ocultar-espaco"></textarea>
             <p id="ocultar-espaco" class="secundario" aria-live="polite"></p>
@@ -73,6 +80,13 @@
         <div class="coluna">
           <div id="extrair-estado" class="estado" role="status" aria-live="polite"></div>
           <div id="extrair-resultado" class="resultado" hidden>
+            <!-- Who addressed the message: «De» and the contact's name, with the mark of one
+                 verified, or «Remetente desconhecido» and «Guardar como contacto». -->
+            <div id="extrair-remetente" class="remetente" hidden>
+              <span id="remetente"></span>
+              <span id="remetente-verificado" class="verificado" role="img" data-tr-label="Verificado" hidden>✓</span>
+              <button type="button" id="guardar-remetente" data-tr="Guardar como contacto" hidden></button>
+            </div>
             <textarea id="mensagem-extraida" readonly rows="8" data-tr-label="Mensagem"></textarea>
             <div class="accoes">
               <button type="button" id="extrair-copiar" data-tr="Copiar"></button>
@@ -178,6 +192,22 @@
         <div class="accoes">
           <button type="submit" value="confirmar" data-tr="Substituir"></button>
           <button type="submit" value="cancelar" formnovalidate data-tr="Cancelar"></button>
+        </div>
+      </form>
+    </dialog>
+    <!-- «Adicionar contacto» over Ocultar or Extrair: the form of Contactos comes into this dialog
+         while it is open there (src/add-contact.ts). -->
+    <dialog id="dialogo-adicionar-contacto" aria-labelledby="titulo-adicionar-contacto"></dialog>
+    <!-- The first addressed message creates the identity of this PC, once the person has read what
+         that means. -->
+    <dialog id="dialogo-criar-identidade" aria-labelledby="titulo-criar-identidade" aria-describedby="texto-criar-identidade">
+      <form method="dialog" class="bloco">
+        <h2 id="titulo-criar-identidade" data-tr="Criar a sua identidade?"></h2>
+        <p id="texto-criar-identidade" data-tr="Uma mensagem destinada mostra ao destinatário quem a enviou, por isso é criada a identidade deste PC."></p>
+        <p class="secundario" data-tr="A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."></p>
+        <div class="accoes">
+          <button type="submit" value="confirmar" data-tr="Criar identidade e ocultar"></button>
+          <button type="submit" value="cancelar" formnovalidate autofocus data-tr="Cancelar"></button>
         </div>
       </form>
     </dialog>

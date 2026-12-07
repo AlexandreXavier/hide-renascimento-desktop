@@ -117,7 +117,36 @@ function contactsCommand(command: Command): boolean {
   }
 }
 
+/**
+ * What they do while a dialog is over the window: in «Adicionar contacto», opened from Ocultar or
+ * Extrair, the image whose QR it reads; in any other, nothing.
+ */
+function dialogCommand(command: Command | undefined): boolean {
+  if (!addContact.isAsking()) return false;
+  switch (command) {
+    case "abrir":
+      addContact.chooseQrImage();
+      return true;
+    case "colar":
+      void addContact.pasteQr();
+      return true;
+    default:
+      return false;
+  }
+}
+
 document.addEventListener("keydown", (event) => {
+  // A dialog keeps the window as it is until it closes: no other section, nothing behind it.
+  if (document.querySelector("dialog[open]")) {
+    if (sectionForShortcut(event) !== undefined) {
+      event.preventDefault();
+      return;
+    }
+    const command = commandForShortcut(event);
+    if ((command === "colar" || command === "copiar") && takesText(event.target)) return;
+    if (dialogCommand(command)) event.preventDefault();
+    return;
+  }
   const section = sectionForShortcut(event);
   if (section !== undefined) {
     event.preventDefault();

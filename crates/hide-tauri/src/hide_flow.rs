@@ -1,12 +1,17 @@
 //! Where Ocultar is, as on the Mac (crates/hide-app/src/sections/hide/flow.rs): the cover as far
-//! as it got, and the step of the message, from being written to the result leaving the app. The
-//! interface shows what [`HideFlow::view`] says, and nothing else decides it.
+//! as it got, whom the message is for («Para»), and the step of the message, from being written to
+//! the result leaving the app. The interface shows what [`HideFlow::view`] says, and nothing else
+//! decides it.
+//!
+//! «Para» is «Qualquer pessoa», for an open message, or a contact, for an addressed one, which has
+//! less space: its envelope takes part of it. It follows the contacts as they change anywhere in
+//! the app ([`HideFlow::follow_contacts`]).
 //!
 //! Opening a cover and hiding run off the interface's thread. Each is given a [`Ticket`], and its
 //! answer counts only if nothing newer happened since: a new cover replaces one still opening and
 //! cancels a hide under way, and starting over cancels both.
 
-use hide_core::{CoverImage, HiddenImage, HideError, Size};
+use hide_core::{Contact, Contacts, CoverImage, HiddenImage, HideError, Size};
 use serde::Serialize;
 
 /// The cover image, as far as it got. A cover that did not open keeps the code of why: the
@@ -46,6 +51,8 @@ pub(crate) struct HideFlow {
     generation: u64,
     cover: CoverState,
     stage: Stage,
+    /// Whom the message is for: a contact, or anyone (`None`), as «Para» says.
+    recipient: Option<Contact>,
 }
 
 /// A size in pixels, as the interface shows it.
@@ -138,11 +145,20 @@ pub(crate) struct ResultView {
     pub delivered: bool,
 }
 
+/// The contact the message is for, as «Para» shows it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct RecipientView {
+    pub code: String,
+    pub name: String,
+}
+
 /// Everything Ocultar shows, for the message the interface holds.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct HideView {
     pub cover: CoverView,
+    /// The contact the message is for; `None` for «Qualquer pessoa».
+    pub recipient: Option<RecipientView>,
     pub space: Space,
     /// Whether the message can be changed: not while it is hidden.
     pub editable: bool,
@@ -193,7 +209,6 @@ impl HideFlow {
         true
     }
 
-    /// What Ocultar shows with `text` as the message.
     /// The result shown, if one is.
     pub(crate) fn result(&self) -> Option<&HiddenImage> {
         match &self.stage {
@@ -207,8 +222,32 @@ impl HideFlow {
         matches!(self.stage, Stage::Editing | Stage::Failed(_))
     }
 
-    /// The hide of `text` begins, in the cover given back; `None` when it cannot go ahead.
-    pub(crate) fn start_hiding(&mut self, text: &str) -> Option<(Ticket, CoverImage)> {
+    /// «Para»: a contact, or anyone. Not while the message is hidden, nor once it is.
+    pub(crate) fn set_recipient(&mut self, recipient: Option<Contact>) {
+        if self.message_is_editable() {
+            self.recipient = recipient;
+        }
+    }
+
+    /// «Para» after the contacts changed: the recipient as `contacts` keep it now, under its new
+    /// code when `replaced` gave it one, or anyone once it is no longer kept.
+    pub(crate) fn follow_contacts(&mut self, contacts: &Contacts, replaced: Option<(&str, &str)>) {
+        let Some(recipient) = &self.recipient else {
+            return;
+        };
+        let code = match replaced {
+            Some((from, to)) if from == recipient.code() => to,
+            _ => recipient.code(),
+        };
+        self.recipient = contacts.contact_with_code(code).ok().flatten();
+    }
+
+    /// The hide of `text` begins, in the cover given back, for the recipient given back (`None`
+    /// for anyone); `None` when it cannot go ahead.
+    pub(crate) fn start_hiding(
+        &mut self,
+        text: &str,
+    ) -> Option<(Ticket, CoverImage, Option<Contact>)> {
         if !self.message_is_editable() {
             return None;
         }
@@ -221,7 +260,7 @@ impl HideFlow {
         let cover = cover.clone();
         let ticket = self.next();
         self.stage = Stage::Hiding;
-        Some((ticket, cover))
+        Some((ticket, cover, self.recipient.clone()))
     }
 
     /// The hide's answer. `false` when it was cancelled.
@@ -269,16 +308,22 @@ impl HideFlow {
         }
     }
 
-    /// «Nova mensagem»: no cover and no result; whatever a thread is doing no longer counts.
+    /// «Nova mensagem»: no cover, anyone as the recipient and no result; whatever a thread is doing
+    /// no longer counts.
     pub(crate) fn start_over(&mut self) {
         self.next();
+        self.recipient = None;
         self.cover = CoverState::None;
         self.stage = Stage::Editing;
     }
 
-    /// How many bytes of UTF-8 an open message can have in the cover, once it is open.
+    /// How many bytes of UTF-8 the message can have in the cover, once it is open: fewer when it is
+    /// addressed, for its envelope takes part of the space.
     fn capacity(&self) -> Option<usize> {
         match &self.cover {
+            CoverState::Ready(cover) if self.recipient.is_some() => {
+                Some(cover.addressed_capacity())
+            }
             CoverState::Ready(cover) => Some(cover.open_capacity()),
             _ => None,
         }
@@ -308,6 +353,10 @@ impl HideFlow {
         };
         HideView {
             cover,
+            recipient: self.recipient.as_ref().map(|contact| RecipientView {
+                code: contact.code().to_owned(),
+                name: contact.name().to_owned(),
+            }),
             space,
             editable,
             can_hide: editable && matches!(space, Space::Fits { .. }),
@@ -329,7 +378,7 @@ impl HideFlow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hide_core::Hide;
+    use hide_core::{Contacts, Hide, Identity, MemoryContactsStorage, MemoryIdentityStorage};
     use hide_pc::PcDecoder;
 
     fn hide() -> Hide {
@@ -476,7 +525,7 @@ mod tests {
 
     /// `text` hidden in the flow's cover, as the app does it off the interface's thread.
     fn hidden(flow: &mut HideFlow, text: &str) {
-        let (ticket, cover) = flow.start_hiding(text).expect("Ocultar goes ahead");
+        let (ticket, cover, _) = flow.start_hiding(text).expect("Ocultar goes ahead");
         let image = hide().hide(text, &cover);
         assert!(flow.hidden(ticket, image));
     }
@@ -484,7 +533,7 @@ mod tests {
     #[test]
     fn the_message_is_hidden_and_the_result_shown_with_its_size() {
         let mut flow = with_cover(640, 480);
-        let (ticket, cover) = flow.start_hiding("Olá").expect("Ocultar goes ahead");
+        let (ticket, cover, _) = flow.start_hiding("Olá").expect("Ocultar goes ahead");
         let hiding = flow.view("Olá");
         assert!(hiding.hiding);
         assert!(
@@ -521,7 +570,7 @@ mod tests {
     #[test]
     fn a_hide_that_fails_says_why_and_the_message_can_be_changed() {
         let mut flow = with_cover(640, 480);
-        let (ticket, _) = flow.start_hiding("Olá").unwrap();
+        let (ticket, _, _) = flow.start_hiding("Olá").unwrap();
         assert!(flow.hidden(ticket, Err(HideError::VerificationFailed)));
         let view = flow.view("Olá");
         assert_eq!(view.failure, Some("VERIFICATION_FAILED"));
@@ -533,7 +582,7 @@ mod tests {
     #[test]
     fn a_new_cover_stops_a_hide_under_way() {
         let mut flow = with_cover(640, 480);
-        let (ticket, cover) = flow.start_hiding("Olá").unwrap();
+        let (ticket, cover, _) = flow.start_hiding("Olá").unwrap();
         flow.open_cover().unwrap();
         assert!(!flow.hidden(ticket, hide().hide("Olá", &cover)));
         assert_eq!(flow.view("Olá").result, None);
@@ -593,6 +642,169 @@ mod tests {
             "no cover while the result is shown"
         );
         assert!(matches!(flow.view("Olá").cover, CoverView::Ready { .. }));
+    }
+
+    /// A person with an identity of their own, kept in memory, and their contacts.
+    struct Person {
+        identity: Identity,
+        contacts: Contacts,
+    }
+
+    impl Person {
+        fn new() -> Self {
+            let identity = Identity::new(MemoryIdentityStorage::new());
+            identity.create().unwrap();
+            let contacts = Contacts::new(MemoryContactsStorage::new(), identity.clone());
+            Person { identity, contacts }
+        }
+
+        fn code(&self) -> String {
+            self.identity.code().unwrap().unwrap()
+        }
+
+        /// `other` saved as a contact named `name`.
+        fn saves(&self, other: &Person, name: &str) -> Contact {
+            self.contacts.add(&other.code(), name).unwrap()
+        }
+    }
+
+    /// 320 bytes of an addressed message fit in a cover of 640 × 480, as the HIDE web counts them.
+    const ADDRESSED_CAPACITY_640: usize = 320;
+
+    #[test]
+    fn para_starts_with_anyone_and_a_contact_makes_the_message_addressed() {
+        let ana = Person::new();
+        let rui = ana.saves(&Person::new(), "Rui");
+        let mut flow = with_cover(640, 480);
+        assert_eq!(flow.view("").recipient, None, "«Qualquer pessoa»");
+
+        flow.set_recipient(Some(rui.clone()));
+        let view = flow.view("");
+        assert_eq!(
+            view.recipient,
+            Some(RecipientView {
+                code: rui.code().to_owned(),
+                name: "Rui".to_owned()
+            })
+        );
+        assert_eq!(
+            view.space,
+            Space::EmptyMessage {
+                capacity: ADDRESSED_CAPACITY_640
+            },
+            "the envelope takes part of the space"
+        );
+        assert!(!flow.view(&"a".repeat(ADDRESSED_CAPACITY_640 + 1)).can_hide);
+
+        flow.set_recipient(None);
+        assert_eq!(
+            flow.view("").space,
+            Space::EmptyMessage {
+                capacity: CAPACITY_640
+            }
+        );
+    }
+
+    #[test]
+    fn a_message_for_a_contact_is_hidden_for_them_and_only_they_extract_it() {
+        let (ana, rui) = (Person::new(), Person::new());
+        let mut flow = with_cover(640, 480);
+        flow.set_recipient(Some(ana.saves(&rui, "Rui")));
+
+        let (ticket, cover, recipient) = flow.start_hiding("Só para ti").unwrap();
+        let recipient = recipient.expect("the hide is for the contact chosen");
+        let image = hide().hide_for("Só para ti", &cover, &recipient, &ana.identity);
+        assert!(flow.hidden(ticket, image));
+
+        let png = &flow.result().unwrap().png;
+        let extracted = hide().extract_as(png, &rui.identity).unwrap();
+        assert_eq!(extracted.text, "Só para ti");
+        assert_eq!(extracted.sender_code, Some(ana.code()));
+        assert_eq!(
+            hide().extract_as(png, &ana.identity),
+            Err(HideError::NotForYou),
+            "not even the sender reads it again"
+        );
+    }
+
+    #[test]
+    fn a_message_for_anyone_is_hidden_open() {
+        let mut flow = with_cover(640, 480);
+        let (_, _, recipient) = flow.start_hiding("Olá").unwrap();
+        assert_eq!(recipient, None);
+    }
+
+    #[test]
+    fn para_does_not_change_while_the_message_is_hidden() {
+        let ana = Person::new();
+        let rui = ana.saves(&Person::new(), "Rui");
+        let mut flow = with_cover(640, 480);
+        flow.start_hiding("Olá").unwrap();
+        flow.set_recipient(Some(rui));
+        assert_eq!(flow.view("Olá").recipient, None);
+    }
+
+    #[test]
+    fn a_new_message_is_for_anyone_again() {
+        let ana = Person::new();
+        let mut flow = with_cover(640, 480);
+        flow.set_recipient(Some(ana.saves(&Person::new(), "Rui")));
+        hidden_for_the_recipient(&mut flow, &ana, "Olá");
+        flow.delivered();
+        assert!(flow.close_result(), "it starts over");
+        assert_eq!(flow.view("").recipient, None);
+    }
+
+    #[test]
+    fn closing_the_result_before_it_leaves_keeps_the_recipient() {
+        let ana = Person::new();
+        let mut flow = with_cover(640, 480);
+        flow.set_recipient(Some(ana.saves(&Person::new(), "Rui")));
+        hidden_for_the_recipient(&mut flow, &ana, "Olá");
+        assert!(!flow.close_result());
+        assert_eq!(flow.view("Olá").recipient.unwrap().name, "Rui");
+    }
+
+    /// `text` hidden in the flow's cover for its recipient, by `sender`.
+    fn hidden_for_the_recipient(flow: &mut HideFlow, sender: &Person, text: &str) {
+        let (ticket, cover, recipient) = flow.start_hiding(text).unwrap();
+        let image = hide().hide_for(text, &cover, &recipient.unwrap(), &sender.identity);
+        assert!(flow.hidden(ticket, image));
+    }
+
+    #[test]
+    fn para_follows_the_contact_renamed_given_a_new_code_and_removed() {
+        let ana = Person::new();
+        let rui = ana.saves(&Person::new(), "Rui");
+        let mut flow = with_cover(640, 480);
+        flow.set_recipient(Some(rui.clone()));
+
+        let renamed = ana.contacts.rename(&rui, "Rui Costa").unwrap();
+        flow.follow_contacts(&ana.contacts, None);
+        assert_eq!(flow.view("").recipient.unwrap().name, "Rui Costa");
+
+        let new_code = Person::new().code();
+        let replaced = ana.contacts.replace_code(&renamed, &new_code).unwrap();
+        flow.follow_contacts(&ana.contacts, Some((renamed.code(), replaced.code())));
+        let recipient = flow.view("").recipient.unwrap();
+        assert_eq!(recipient.code, new_code, "the contact with its new code");
+        assert_eq!(recipient.name, "Rui Costa");
+
+        // A change to another contact leaves the recipient as it is.
+        let other = ana.saves(&Person::new(), "Ana");
+        ana.contacts.remove(&other).unwrap();
+        flow.follow_contacts(&ana.contacts, None);
+        assert_eq!(flow.view("").recipient.unwrap().code, new_code);
+
+        ana.contacts.remove(&replaced).unwrap();
+        flow.follow_contacts(&ana.contacts, None);
+        assert_eq!(flow.view("").recipient, None, "«Qualquer pessoa»");
+        assert_eq!(
+            flow.view("").space,
+            Space::EmptyMessage {
+                capacity: CAPACITY_640
+            }
+        );
     }
 
     #[test]

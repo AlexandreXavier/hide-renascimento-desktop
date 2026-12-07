@@ -1,7 +1,13 @@
-// Ocultar: an open message hidden in a cover image. The cover goes in with Ctrl+O or «Escolher
-// imagem…», dragged onto the section, or pasted with Ctrl+V; while the message is written, Ctrl+V
-// pastes words into it, and an image alone as the cover. Under the message, the bytes written
-// against the space in the image; «Ocultar mensagem» is there only when Ocultar can go ahead.
+// Ocultar: a message hidden in a cover image, for «Qualquer pessoa» or for a contact chosen in
+// «Para». The cover goes in with Ctrl+O or «Escolher imagem…», dragged onto the section, or pasted
+// with Ctrl+V; while the message is written, Ctrl+V pastes words into it, and an image alone as the
+// cover. Under the message, the bytes written against the space in the image (less for a contact,
+// whose envelope takes part of it); «Ocultar mensagem» is there only when Ocultar can go ahead.
+//
+// «Adicionar contacto…» saves a contact without leaving Ocultar, and it becomes the recipient. «Para»
+// follows the contacts as they change anywhere in the app: a contact renamed or given a new code is
+// still the recipient, and one removed leaves «Qualquer pessoa». The first message for a contact
+// creates the identity of this PC, once the person has read what that means; an open one never does.
 //
 // The cover and the result stay in the app, where Ocultar is decided (src/hide_flow.rs): this
 // shows what the app says, each time it says Ocultar changed. The result is shown only once the
@@ -10,6 +16,9 @@
 // again from nothing, and before that «Fechar» goes back to the cover and the message.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import * as addContact from "./add-contact.ts";
+import type { Contact } from "./add-contact.ts";
+import { announce, watch } from "./changes.ts";
 import { explanation } from "./explanation.ts";
 import { number, tr } from "./text.ts";
 
@@ -40,6 +49,8 @@ type Space =
 /** What the app says Ocultar shows, for the message written (src/hiding.rs). */
 interface Shown {
   cover: Cover;
+  /** The contact the message is for; null for «Qualquer pessoa». */
+  recipient: { code: string; name: string } | null;
   space: Space;
   editable: boolean;
   canHide: boolean;
@@ -58,6 +69,10 @@ const coverStatus = element<HTMLElement>("ocultar-estado-da-capa");
 const coverSize = element<HTMLElement>("ocultar-dimensao");
 const coverReduced = element<HTMLElement>("ocultar-reduzida");
 const chooser = element<HTMLInputElement>("ocultar-ficheiro");
+const recipient = element<HTMLSelectElement>("ocultar-para");
+const addRecipient = element<HTMLButtonElement>("ocultar-adicionar-contacto");
+const recipientNote = element<HTMLElement>("ocultar-nota-do-destinatario");
+const identityDialog = element<HTMLDialogElement>("dialogo-criar-identidade");
 const message = element<HTMLTextAreaElement>("mensagem-a-ocultar");
 const space = element<HTMLElement>("ocultar-espaco");
 const hideButton = element<HTMLButtonElement>("ocultar-mensagem");
@@ -84,6 +99,10 @@ let coverDrawn: Uint8Array<ArrayBuffer> | undefined;
 let resultDrawn: number | undefined;
 /** Where the button went down on the result, to drag it out once the pointer moves. */
 let pressed: { x: number; y: number } | undefined;
+/** The contacts «Para» offers after «Qualquer pessoa», by name, read again after every change. */
+let recipients: Contact[] = [];
+/** Counts the readings of the contacts: only the last one is shown. */
+let readings = 0;
 
 export function start() {
   element<HTMLButtonElement>("ocultar-escolher").addEventListener("click", chooseCover);
@@ -116,9 +135,23 @@ export function start() {
     event.preventDefault();
     void pasteCover();
   });
-  hideButton.addEventListener("click", () => {
-    if (shown?.canHide) void invoke("hide_message", { text: message.value });
+  recipient.addEventListener("change", () => {
+    void invoke("choose_recipient", { code: recipient.value === "" ? null : recipient.value });
   });
+  addRecipient.addEventListener("click", () => {
+    addContact.ask(undefined, async (saved) => {
+      if (!saved) return addRecipient.focus();
+      await readRecipients();
+      await invoke("choose_recipient", { code: saved.code });
+      recipient.focus();
+    });
+  });
+  // A contact saved, renamed, given a new code or removed anywhere in the app.
+  watch("contactos", async (replaced) => {
+    await readRecipients();
+    await invoke("follow_contacts", { replaced: replaced ?? null });
+  });
+  hideButton.addEventListener("click", hideMessage);
   save.addEventListener("click", saveResult);
   copy.addEventListener("click", copyResult);
   newMessage.addEventListener("click", async () => {
@@ -140,7 +173,82 @@ export function start() {
     resultImage.addEventListener(name, () => (pressed = undefined));
   }
   void listen(HIDE_CHANGED, refresh);
+  void readRecipients();
   refresh();
+}
+
+/** The contacts «Para» offers, read again. */
+async function readRecipients() {
+  const mine = ++readings;
+  let all: Contact[];
+  try {
+    all = await invoke<Contact[]>("contacts");
+  } catch {
+    // Contactos says why the contacts cannot be read; «Para» offers anyone.
+    all = [];
+  }
+  if (mine !== readings) return;
+  recipients = all;
+  if (shown) showRecipients(shown);
+}
+
+/**
+ * «Ocultar mensagem». A message for a contact names its sender, so on a PC with no identity yet the
+ * person is first told that one is created, and nothing is hidden unless they agree.
+ */
+async function hideMessage() {
+  if (!shown?.canHide) return;
+  const addressed = shown.recipient !== null;
+  if (addressed && (await needsIdentity()) && !(await confirmIdentity())) return;
+  await invoke("hide_message", { text: message.value });
+  // The first addressed message created the identity; Contactos shows its code.
+  if (addressed) announce("identidade");
+}
+
+/**
+ * Whether this PC has no identity yet, to create first. Without a vault there is nothing to ask:
+ * the hide explains why it cannot be addressed.
+ */
+async function needsIdentity(): Promise<boolean> {
+  try {
+    const mine = await invoke<{ vault: boolean; link: string | null }>("my_code");
+    return mine.vault && mine.link === null;
+  } catch {
+    return false;
+  }
+}
+
+/** «Criar a sua identidade?»: true once the person chose «Criar identidade e ocultar». */
+function confirmIdentity(): Promise<boolean> {
+  return new Promise((answer) => {
+    identityDialog.returnValue = "";
+    identityDialog.addEventListener("close", () => answer(identityDialog.returnValue === "confirmar"), {
+      once: true,
+    });
+    identityDialog.showModal();
+  });
+}
+
+/** «Qualquer pessoa» and the contacts by name, the recipient chosen, and what that means. */
+function showRecipients(now: Shown) {
+  const chosen = now.recipient;
+  const options = [{ code: "", name: tr("Qualquer pessoa") }, ...recipients];
+  // The recipient, until the contacts read again name it.
+  if (chosen && !recipients.some((contact) => contact.code === chosen.code)) options.push(chosen);
+  recipient.replaceChildren(
+    ...options.map(({ code, name }) => {
+      const option = document.createElement("option");
+      option.value = code;
+      option.textContent = name;
+      return option;
+    }),
+  );
+  recipient.value = chosen?.code ?? "";
+  recipient.disabled = !now.editable;
+  addRecipient.disabled = !now.editable;
+  recipientNote.textContent = chosen
+    ? tr("Só %@ consegue extrair esta mensagem. Depois de ocultada, também não a vai conseguir reler.", chosen.name)
+    : tr("Qualquer pessoa com a imagem consegue extrair uma mensagem aberta.");
 }
 
 /** Whether a cover can be chosen now: not while the result is shown. */
@@ -284,6 +392,7 @@ function show(now: Shown) {
     coverDrawn = undefined;
   }
 
+  showRecipients(now);
   space.textContent = spaceText(now.space);
   space.classList.toggle("excesso", now.space.kind === "tooLong" || now.space.kind === "coverTooSmall");
   message.readOnly = !now.editable;

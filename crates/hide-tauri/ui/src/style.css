@@ -401,3 +401,34 @@ dialog h2 {
 dialog .accoes {
   justify-content: flex-end;
 }
+
+/* «Para» in Ocultar: the label, the choice and «Adicionar contacto…» in one row. */
+.destinatario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.destinatario select {
+  font: inherit;
+  min-width: 12em;
+  max-width: 100%;
+}
+
+/* Who addressed the message, above its text in Extrair. */
+.remetente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: bold;
+}
+
+.remetente[hidden] {
+  display: none;
+}
+
+.remetente button {
+  font-weight: normal;
+}
