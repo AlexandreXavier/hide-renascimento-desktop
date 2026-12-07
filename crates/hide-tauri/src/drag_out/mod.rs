@@ -6,7 +6,8 @@
 //!   ([`windows`]).
 //! - On Linux a file manager or a browser takes only a real file: the app writes the one copy in
 //!   `$XDG_RUNTIME_DIR` ([`runtime_file`]), removed at «Nova mensagem», when the result is closed
-//!   and when the app quits. Without `$XDG_RUNTIME_DIR` the result is not dragged out.
+//!   and when the app quits. Without `$XDG_RUNTIME_DIR`, or with one that is not in memory (tmpfs
+//!   or ramfs), the result is not dragged out.
 //!
 //! Either way the drag must begin on the main thread, while the button is still down.
 
@@ -44,10 +45,10 @@ impl Dragged {
     }
 }
 
-/// The runtime folder of the session, on Linux.
+/// The runtime folder of the session, on Linux, when it is in memory.
 #[cfg(target_os = "linux")]
 fn runtime() -> Option<std::path::PathBuf> {
-    runtime_file::runtime_folder(std::env::var_os("XDG_RUNTIME_DIR"))
+    runtime_file::runtime_folder(std::env::var_os("XDG_RUNTIME_DIR"), runtime_file::in_memory)
 }
 
 /// Whether the result can be dragged out of the window on this PC.

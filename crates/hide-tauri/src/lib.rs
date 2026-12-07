@@ -21,8 +21,9 @@
 //! The window has menus, Ficheiro, Secções and Ajuda ([`menu`]): Ajuda opens the support page in
 //! the browser ([`help`]), and «Acerca da HIDE» shows the version and the notices of the
 //! third-party code in the app ([`about`]). It is light or dark as the system is ([`theme`]).
-// Only the calls to the Windows API are unsafe: in the clipboard, the panel of «Guardar…», the
-// drag out of the window, and the browser Ajuda opens.
+// Only the calls to the system's API are unsafe: on Windows, in the clipboard, the panel of
+// «Guardar…», the drag out of the window, and the browser Ajuda opens; on Linux, the statfs that
+// says whether the runtime folder is in memory.
 #![deny(unsafe_code)]
 
 mod about;

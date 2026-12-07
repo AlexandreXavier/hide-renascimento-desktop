@@ -202,6 +202,9 @@ secret-service = { version = "=5.2.0", default-features = false, features = ["rt
 # hide-tauri: the desktop portal's light or dark style on Linux, over the same zbus 5 that the one
 # instance of the app and the Secret Service already bring in.
 zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+# hide-tauri: whether the runtime folder the result is dragged out from is in memory (statfs), on
+# Linux; the version the app already compiles in.
+libc = "=0.2.191"
 # What the interface sends and gets back.
 serde = { version = "=1.0.229", features = ["derive"] }
 # The languages the system prefers, which choose the app's: Portuguese, English or Spanish.

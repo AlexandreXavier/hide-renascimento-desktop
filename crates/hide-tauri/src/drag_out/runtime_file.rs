@@ -2,8 +2,10 @@
 //! file manager or a browser only takes a dragged image as a real file. It goes in
 //! `$XDG_RUNTIME_DIR`, a folder in memory that belongs to the person alone and is emptied when
 //! the session ends, and is removed at «Nova mensagem», when the result is closed and when the app
-//! quits. It is the only exception to «nada de dados no disco» (the owner's decision, #29).
-//! Without `$XDG_RUNTIME_DIR` the result is not dragged out; «Guardar…» and «Copiar» remain.
+//! quits. It is the only exception to «nada de dados no disco» (the owner's decision, #29), and it
+//! rests on that folder being in memory: it is used only on tmpfs or ramfs. Without
+//! `$XDG_RUNTIME_DIR`, or with one on a disk, the result is not dragged out; «Guardar…» and
+//! «Copiar» remain.
 
 use std::ffi::OsString;
 use std::io;
@@ -14,11 +16,35 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// The app's folder inside the runtime folder.
 const FOLDER: &str = "hide";
 
-/// The runtime folder `$XDG_RUNTIME_DIR` names, `value`: only an absolute path counts, as the
-/// XDG Base Directory specification says.
-pub(crate) fn runtime_folder(value: Option<OsString>) -> Option<PathBuf> {
+/// The runtime folder `$XDG_RUNTIME_DIR` names, `value`, when the result may be written there: an
+/// absolute path, as the XDG Base Directory specification says, that `in_memory` finds in memory.
+pub(crate) fn runtime_folder(
+    value: Option<OsString>,
+    in_memory: impl FnOnce(&Path) -> bool,
+) -> Option<PathBuf> {
     let folder = PathBuf::from(value?);
-    folder.is_absolute().then_some(folder)
+    (folder.is_absolute() && in_memory(&folder)).then_some(folder)
+}
+
+/// Whether `folder` is on a filesystem in memory, tmpfs or ramfs, as the system says of it
+/// (statfs). A folder it cannot tell of is not.
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
+pub(crate) fn in_memory(folder: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    /// RAMFS_MAGIC of linux/magic.h, which the libc crate does not name.
+    const RAMFS_MAGIC: libc::c_long = 0x8584_58f6;
+    let Ok(path) = std::ffi::CString::new(folder.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let mut status = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: `path` is a C string, and `status` is written by statfs before it is read.
+    if unsafe { libc::statfs(path.as_ptr(), status.as_mut_ptr()) } != 0 {
+        return false;
+    }
+    // SAFETY: statfs succeeded, so it filled `status`.
+    let kind = unsafe { status.assume_init() }.f_type;
+    kind == libc::TMPFS_MAGIC || kind == RAMFS_MAGIC
 }
 
 /// The result written in a new folder of the app's, in `runtime`, until this is dropped.
@@ -93,13 +119,35 @@ mod tests {
 
     #[test]
     fn the_runtime_folder_is_an_absolute_path_or_none() {
-        assert_eq!(runtime_folder(None), None);
-        assert_eq!(runtime_folder(Some("".into())), None);
-        assert_eq!(runtime_folder(Some("run/user/1000".into())), None);
+        let in_memory = |_: &Path| true;
+        assert_eq!(runtime_folder(None, in_memory), None);
+        assert_eq!(runtime_folder(Some("".into()), in_memory), None);
         assert_eq!(
-            runtime_folder(Some("/run/user/1000".into())),
+            runtime_folder(Some("run/user/1000".into()), in_memory),
+            None
+        );
+        assert_eq!(
+            runtime_folder(Some("/run/user/1000".into()), in_memory),
             Some(PathBuf::from("/run/user/1000"))
         );
+    }
+
+    /// The owner's exception rests on the copy being in memory: a runtime folder on a disk is not
+    /// used, and the result is not dragged out.
+    #[test]
+    fn a_runtime_folder_that_is_not_in_memory_is_not_used() {
+        let on_disk = |_: &Path| false;
+        assert_eq!(runtime_folder(Some("/run/user/1000".into()), on_disk), None);
+    }
+
+    /// tmpfs, as /dev/shm and the runtime folder systemd makes are, is in memory; the disk this
+    /// checkout is on is not, nor a folder that does not exist.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_folder_is_in_memory_only_on_tmpfs_or_ramfs() {
+        assert!(in_memory(Path::new("/dev/shm")));
+        assert!(!in_memory(Path::new(env!("CARGO_MANIFEST_DIR"))));
+        assert!(!in_memory(Path::new("/nonexistent/hide-runtime")));
     }
 
     #[test]
