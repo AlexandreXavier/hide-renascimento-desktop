@@ -11,6 +11,12 @@
   box-sizing: border-box;
 }
 
+/* What is hidden is not shown, whatever layout its class gives it: otherwise it stays on screen,
+   and in the order of Tab. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -69,10 +75,6 @@ main {
 .seccao.com-paginas {
   display: flex;
   flex-direction: column;
-}
-
-.seccao.com-paginas[hidden] {
-  display: none;
 }
 
 .pagina {

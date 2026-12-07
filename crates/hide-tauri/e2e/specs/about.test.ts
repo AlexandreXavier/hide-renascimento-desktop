@@ -108,9 +108,10 @@ test("«Acerca da HIDE» shows the version, the copyright and the notices of the
     assert.equal(shown!.copyright, "© 2026 José Alexandre Almeida Xavier");
     assert.equal(shown!.heading, "Esta app inclui código de terceiros, com estas licenças:");
     assert.equal(shown!.notices.replaceAll("\r\n", "\n"), NOTICES.replaceAll("\r\n", "\n"));
-    // «Fechar» has the focus; the notices are the other stop, so the keyboard scrolls them.
+    // «Fechar» has the focus; the notices, read before it, are the other stop, so the keyboard
+    // scrolls them.
     assert.equal(shown!.focused, "fechar-acerca");
-    await session.press([Key.TAB]);
+    await session.press([Key.TAB], [Key.SHIFT]);
     assert.equal(await focused(session), "avisos-de-licencas");
     await session.press([Key.TAB]);
     assert.equal(await focused(session), "fechar-acerca");
