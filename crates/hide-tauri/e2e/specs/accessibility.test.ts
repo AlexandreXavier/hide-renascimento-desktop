@@ -110,11 +110,15 @@ const focusedOne = `
     ? null
     : element.id || element.tagName.toLowerCase() + ":" + element.textContent.trim();`;
 
-/** What Tab reaches, from nothing focused in the window, in that order. */
+/**
+ * What Tab reaches from the tab of the section chosen, as from the arrows that chose it, in that
+ * order, the tab first. (Where Tab starts once the focus is dropped differs from one webview to the
+ * other.)
+ */
 async function tabbing(session: Session, stops: number): Promise<(string | null)[]> {
-  await session.execute(`document.activeElement?.blur();`);
-  const reached: (string | null)[] = [];
-  for (let stop = 0; stop < stops; stop++) {
+  await session.execute(`document.querySelector("[role=tab][aria-selected=true]").focus();`);
+  const reached: (string | null)[] = [await session.execute<string | null>(focusedOne)];
+  for (let stop = 1; stop < stops; stop++) {
     await session.press([Key.TAB]);
     reached.push(await session.execute<string | null>(focusedOne));
   }
