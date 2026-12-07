@@ -3,6 +3,9 @@
 // HIDE_UI_TEST_THEME, as the system would give it, and the size of its window from
 // HIDE_UI_TEST_WINDOW_SIZE. The mode the desktop's portal gives on Linux is checked by hand
 // (docs/release-pc.md).
+//
+// On Windows, WebView2 InPrivate takes no colour scheme from the app, only Windows's own: there
+// the mode is Windows's choice for its apps, which the tests set, on a CI runner only.
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -42,20 +45,29 @@ const MODE = `
     text: brightness(style.color),
   };`;
 
-for (const theme of ["dark", "light"]) {
-  test(`the window is ${theme} when the system is`, async () => {
-    await launched({ HIDE_UI_TEST_THEME: theme }, async (session) => {
-      const mode = await eventually(
-        () => session.execute<Mode>(MODE),
-        (mode) => mode.dark === (theme === "dark"),
-      );
-      if (theme === "dark") {
-        assert.ok(mode.background < 80 && mode.text > 180, JSON.stringify(mode));
-      } else {
-        assert.ok(mode.background > 180 && mode.text < 80, JSON.stringify(mode));
-      }
-    });
+/** The app launched with `environment` is in `theme`, light or dark. */
+async function inTheme(theme: string, environment: Record<string, string>) {
+  await launched(environment, async (session) => {
+    const mode = await eventually(
+      () => session.execute<Mode>(MODE),
+      (mode) => mode.dark === (theme === "dark"),
+    );
+    if (theme === "dark") {
+      assert.ok(mode.background < 80 && mode.text > 180, JSON.stringify(mode));
+    } else {
+      assert.ok(mode.background > 180 && mode.text < 80, JSON.stringify(mode));
+    }
   });
+}
+
+const windows = process.platform === "win32";
+
+for (const theme of ["dark", "light"]) {
+  test(
+    `the window is ${theme} when the system is`,
+    { skip: windows && "WebView2 InPrivate takes Windows's mode only, which the test below sets" },
+    () => inTheme(theme, { HIDE_UI_TEST_THEME: theme }),
+  );
 }
 
 /** Where Windows keeps whether its apps are light (1) or dark (0). */
@@ -80,31 +92,27 @@ function setAppsUseLightTheme(value: number | null) {
   }
 }
 
-// The way a person has it, with no theme of a UI test's: Windows's apps in dark mode. It changes
-// that choice of whoever runs it, so it runs only on a CI runner.
-test(
-  "on Windows, the window is dark when Windows's apps are",
-  {
-    skip:
-      (process.platform !== "win32" && "Windows only") ||
-      (process.env.GITHUB_ACTIONS !== "true" && "it changes Windows's choice of light or dark: CI only"),
-  },
-  async () => {
-    const before = appsUseLightTheme();
-    setAppsUseLightTheme(0);
-    try {
-      await launched({}, async (session) => {
-        const mode = await eventually(
-          () => session.execute<Mode>(MODE),
-          (mode) => mode.dark,
-        );
-        assert.ok(mode.background < 80 && mode.text > 180, JSON.stringify(mode));
-      });
-    } finally {
-      setAppsUseLightTheme(before);
-    }
-  },
-);
+// The way a person has it, with no theme of a UI test's: Windows's apps in dark or light mode. It
+// changes that choice of whoever runs it, so it runs only on a CI runner.
+for (const theme of ["dark", "light"]) {
+  test(
+    `on Windows, the window is ${theme} when Windows's apps are`,
+    {
+      skip:
+        (!windows && "Windows only") ||
+        (process.env.GITHUB_ACTIONS !== "true" && "it changes Windows's choice of light or dark: CI only"),
+    },
+    async () => {
+      const before = appsUseLightTheme();
+      setAppsUseLightTheme(theme === "dark" ? 0 : 1);
+      try {
+        await inTheme(theme, {});
+      } finally {
+        setAppsUseLightTheme(before);
+      }
+    },
+  );
+}
 
 /** How many columns each section has, as it is laid out. */
 const COLUMNS = `

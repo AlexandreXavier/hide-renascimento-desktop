@@ -6,6 +6,8 @@
 //! desktop portal's `color-scheme`, which this reads, and follows while the app is open.
 //!
 //! A debug build takes the theme from `HIDE_UI_TEST_THEME` (`dark` or `light`), for the UI tests.
+//! WebView2 InPrivate (src/webview_data.rs) ignores a theme the app gives it and follows only
+//! Windows's, which the UI tests set there instead.
 
 use tauri::{Runtime, Theme, WebviewWindow};
 
