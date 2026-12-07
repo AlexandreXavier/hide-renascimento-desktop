@@ -133,9 +133,22 @@ test("an image chosen with «Escolher imagem…» is extracted, and a new one re
   }
 });
 
-test("an image opened with the app already open goes to the window there, in Extrair", async () => {
+/** What Ocultar holds: its cover, shown, and the message typed. */
+const OCULTAR = `
+  const cover = document.getElementById("ocultar-capa");
+  return {
+    cover: !cover.hidden && cover.complete && cover.naturalWidth > 0,
+    message: document.getElementById("mensagem-a-ocultar").value,
+  };`;
+
+test("an image opened with the app already open goes to the window there, in Extrair, and Ocultar keeps what it has", async () => {
   const session = await driver.launch();
   try {
+    // Ocultar with a cover and a message (story 28: opening an image loses none of it).
+    await session.click("#separador-ocultar");
+    await session.type("#ocultar-ficheiro", webImage("sem-mensagem.png"));
+    await eventually(() => session.execute<{ cover: boolean }>(OCULTAR), (o) => o.cover);
+    await session.type("#mensagem-a-ocultar", "Ainda por ocultar");
     await session.click("#separador-contactos");
     assert.equal((await shown(session)).section, "separador-contactos");
 
@@ -145,7 +158,55 @@ test("an image opened with the app already open goes to the window there, in Ext
     assert.equal(window.message, "Mensagem aberta — ação, coração 🌿\nsegunda linha");
     assert.equal(window.section, "separador-extrair");
     assert.equal((await session.windows()).length, 1, "one window");
+    assert.deepEqual(await session.execute(OCULTAR), { cover: true, message: "Ainda por ocultar" });
   } finally {
     await session.close();
   }
 });
+
+/** Whether «Acerca da HIDE» is open over the window. */
+const aboutOpen = (session: Session) =>
+  session.execute<boolean>(`return document.getElementById("dialogo-acerca").open;`);
+
+test("an image opened while a dialog is open waits for it to close, then opens in Extrair", async () => {
+  const session = await driver.launch();
+  try {
+    await session.click("#separador-contactos");
+    await session.invoke("ui_test_choose_menu_item", { id: "acerca" });
+    await eventually(() => aboutOpen(session), (open) => open);
+
+    // The second launch has handed the image over once it exits; the window has it at once.
+    await openWith(webImage("aberta.png"));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const waiting = await shown(session);
+    assert.equal(waiting.section, "separador-contactos", "a dialog keeps the window as it is");
+    assert.equal(waiting.message, null);
+    assert.ok(await aboutOpen(session), "the dialog stays open");
+
+    await session.click("#fechar-acerca");
+    const window = await eventually(() => shown(session), (s) => s.message !== null);
+    assert.equal(window.section, "separador-extrair");
+    assert.equal(window.message, "Mensagem aberta — ação, coração 🌿\nsegunda linha");
+  } finally {
+    await session.close();
+  }
+});
+
+// On Windows msedgedriver puts "--" before every argument of the app, which then takes none as an
+// image: there the first launch with an image is checked by hand (docs/release-pc.md), and
+// launchWith opens it with a second launch.
+test(
+  "an image on the command line of the first launch opens in Extrair",
+  { skip: process.platform === "win32" && "msedgedriver passes the app no argument of its own" },
+  async () => {
+    const session = await driver.launch([webImage("aberta.png")]);
+    try {
+      const window = await eventually(() => shown(session), (s) => s.message !== null);
+      assert.equal(window.section, "separador-extrair");
+      assert.equal(window.message, "Mensagem aberta — ação, coração 🌿\nsegunda linha");
+      assert.equal((await session.windows()).length, 1, "one window");
+    } finally {
+      await session.close();
+    }
+  },
+);

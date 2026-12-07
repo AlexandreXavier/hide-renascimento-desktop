@@ -6,8 +6,8 @@
 // and Ajuda opens the support page (also F1) or shows «Acerca da HIDE».
 //
 // The texts are in the system's language, which the app asks for before the window is shown. An
-// image opened on a command line, at launch or later, opens in Extrair, and the other sections
-// keep what they have.
+// image opened on a command line, at launch or later, opens in Extrair once no dialog is over the
+// window, and the other sections keep what they have.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as about from "./about.ts";
@@ -207,9 +207,32 @@ for (const name of ["dragover", "drop"]) {
   document.addEventListener(name, (event) => event.preventDefault());
 }
 
+/** Whether an image was opened while a dialog was over the window, and waits for it to close. */
+let waitingImage = false;
+
+/**
+ * The image opened on a command line, in Extrair. A dialog keeps the window as it is, as `perform`
+ * does for the keys: the image waits until the dialog closes, as on the Mac, where an image
+ * opened during a modal panel arrives when it ends. The app keeps the last one opened.
+ */
 async function openedImage() {
+  if (document.querySelector("dialog[open]") !== null) {
+    waitingImage = true;
+    return;
+  }
+  waitingImage = false;
   if (await extract.openedImage()) choose("extrair");
 }
+
+// A dialog closed: the image that waited for it opens, once no other dialog is over the window.
+document.addEventListener(
+  "close",
+  (event) => {
+    if (!(event.target instanceof HTMLDialogElement) || !waitingImage) return;
+    if (document.querySelector("dialog[open]") === null) void openedImage();
+  },
+  true,
+);
 
 async function start() {
   speak(await invoke<string[]>("languages").catch(() => []));
