@@ -3,7 +3,8 @@
 //
 // A contact shows its name and its code, «Mudar o nome» and «Substituir código» (each in a dialog),
 // the verification number with «Verificado», and «Apagar contacto», after a confirmation. Without
-// an identity there is no number: the column offers to create one, with what it means.
+// an identity there is no number: the column offers to create one, with what it means; on a Linux
+// with no Secret Service, where none can be created, it says why, as «O meu código» does.
 //
 // The contacts are the app's (src/contacts.rs), which keeps every rule: this shows what it says.
 // Every change is announced, and the column follows the changes made elsewhere.
@@ -28,6 +29,8 @@ const number = element<HTMLElement>("numero-da-verificacao");
 const verified = element<HTMLInputElement>("contacto-verificado");
 const compare = element<HTMLElement>("comparar-o-numero");
 const needsIdentity = element<HTMLElement>("verificacao-sem-identidade");
+const canCreate = element<HTMLElement>("verificacao-por-criar");
+const noVault = element<HTMLElement>("verificacao-sem-cofre");
 const createIdentity = element<HTMLButtonElement>("criar-identidade-para-verificar");
 const renameDialog = element<HTMLDialogElement>("dialogo-mudar-o-nome");
 const newName = element<HTMLInputElement>("novo-nome");
@@ -164,8 +167,14 @@ async function showChosen() {
     digits = null;
   }
   if (mine !== numbers) return;
+  // No number for want of an identity: on a Linux with no Secret Service none can be created, and
+  // the column says why instead of offering one.
+  const vault = digits !== null || (await hasVault());
+  if (mine !== numbers) return;
   verification.hidden = digits === null;
   needsIdentity.hidden = digits !== null;
+  canCreate.hidden = !vault;
+  noVault.hidden = vault;
   if (digits !== null) {
     number.textContent = digits;
     verified.checked = contact.verified;
@@ -173,6 +182,15 @@ async function showChosen() {
       "Compare este número com o que %@ vê, em pessoa ou por chamada. Só é igual nos dois dispositivos quando os códigos que trocaram são os verdadeiros. É opcional.",
       contact.name,
     );
+  }
+}
+
+/** Whether the system has a vault to keep an identity in, as «O meu código» asks it. */
+async function hasVault(): Promise<boolean> {
+  try {
+    return (await invoke<{ vault: boolean }>("my_code")).vault;
+  } catch {
+    return true;
   }
 }
 

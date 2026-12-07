@@ -135,15 +135,17 @@ pub(crate) async fn my_code(identity: State<'_, MyIdentity>) -> Result<MyCode, S
     .await
 }
 
-/// Creates the identity, once: one that exists is kept as it is. Gives its link.
+/// Creates the identity, once: one that exists is kept as it is. Gives its link. On a Linux with no
+/// Secret Service there is nowhere to keep one: `NO_SECRET_SERVICE`, not the engine's
+/// `IDENTITY_UNAVAILABLE`, which would ask to unlock the device.
 #[tauri::command]
 pub(crate) async fn create_identity(identity: State<'_, MyIdentity>) -> Result<String, String> {
-    let identity = identity.identity.clone();
+    let (vault, identity) = (identity.vault.clone(), identity.identity.clone());
     off_the_interface(move || {
         identity
             .create()
             .map(|code| Identity::link(&code))
-            .map_err(|error| error.code().to_string())
+            .map_err(|error| why_here(error, &vault).to_string())
     })
     .await
 }

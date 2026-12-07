@@ -147,6 +147,46 @@ const NO_VAULT = [
   "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas.",
 ];
 
+test(
+  "on a Linux with no Secret Service, a contact's verification says why, and offers no identity",
+  { skip: !noSecretService },
+  async () => {
+    const contacts = `ui-test-verificar-sem-cofre-${process.pid}-${Date.now()}`;
+    const driver = await Driver.start({ HIDE_UI_TEST_LANGUAGE: "pt-PT", HIDE_UI_TEST_CONTACTS: contacts });
+    try {
+      const session = await driver.launch();
+      try {
+        await session.click("#separador-contactos");
+        await session.click("#adicionar-contacto");
+        await session.type("#codigo-do-contacto", webCode("destinatario"));
+        await read<boolean>(session, `return !document.getElementById("nome-do-contacto").disabled;`, (on) => on);
+        await session.type("#nome-do-contacto", "Destinatário de ensaio");
+        await read<boolean>(session, `return !document.getElementById("guardar-contacto").disabled;`, (on) => on);
+        await session.click("#guardar-contacto");
+
+        // The contact saved is the one chosen: with no identity, its verification has no number.
+        const verification = await read<{ texts: string[]; create: boolean } | null>(
+          session,
+          `const visible = (element) => !element.hidden && !element.closest("[hidden]");
+           const block = document.getElementById("verificacao-sem-identidade");
+           if (!visible(block)) return null;
+           return {
+             texts: [...block.querySelectorAll("p")].filter(visible).map((p) => p.textContent),
+             create: visible(document.getElementById("criar-identidade-para-verificar")),
+           };`,
+          (shown) => shown !== null,
+        );
+        assert.deepEqual(verification, { texts: NO_VAULT, create: false });
+      } finally {
+        await session.close();
+      }
+    } finally {
+      await driver.stop();
+      await withApp({ HIDE_UI_TEST_CONTACTS: contacts, HIDE_UI_TEST_FORGET_CONTACTS: "1" }, async () => {});
+    }
+  },
+);
+
 /** What Extrair says before an image has given its answer. */
 const EXTRAIR_WAITING = ["Escolha uma imagem para ver a mensagem que ela traz.", "A extrair…"];
 

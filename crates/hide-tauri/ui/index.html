@@ -160,9 +160,16 @@
               <p id="comparar-o-numero" class="secundario"></p>
             </div>
             <div id="verificacao-sem-identidade" class="bloco" hidden>
-              <p data-tr="A verificação compara a sua identidade com a deste contacto, por isso precisa de uma identidade neste dispositivo."></p>
-              <p class="secundario" data-tr="A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."></p>
-              <button type="button" id="criar-identidade-para-verificar" data-tr="Criar identidade"></button>
+              <div id="verificacao-por-criar">
+                <p data-tr="A verificação compara a sua identidade com a deste contacto, por isso precisa de uma identidade neste dispositivo."></p>
+                <p class="secundario" data-tr="A identidade pertence a este PC e a quem entra nele com o seu nome: quem entra com outro nome tem a sua. Não passa para outro dispositivo, nem para a HIDE web, e não tem cópia de segurança. Se trocar de PC, cria uma identidade nova e partilha o novo código."></p>
+                <button type="button" id="criar-identidade-para-verificar" data-tr="Criar identidade"></button>
+              </div>
+              <!-- A Linux with no Secret Service, where no identity can be created: why, as in «O meu código». -->
+              <div id="verificacao-sem-cofre" hidden>
+                <p data-tr="Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro."></p>
+                <p class="secundario" data-tr="Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas."></p>
+              </div>
             </div>
             <div class="accoes">
               <button type="button" id="apagar-contacto" class="destrutivo" data-tr="Apagar contacto"></button>
