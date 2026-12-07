@@ -138,11 +138,45 @@ foreach ($extension in $extensions) {
 }
 Kept 'after installing'
 
+# Every file under a folder, if it is there.
+function FilesIn([string] $where) {
+  if (Test-Path $where) { @(Get-ChildItem $where -Recurse -File -Force -ErrorAction SilentlyContinue) } else { @() }
+}
+
+# «Nada de dados no disco»: WebView2 keeps its browser's files in the app's folder in the temporary
+# folder, none of which holds the message the image revealed nor the image, and the app removes it
+# when it quits; Tauri's own folder for the webview's data is never used.
+$webview = Join-Path ([IO.Path]::GetTempPath()) 'uk.hideapp.hide\WebView2'
+$tauriDefault = Join-Path $env:LOCALAPPDATA 'uk.hideapp.hide\EBWebView'
+$latin1 = [Text.Encoding]::Latin1
+$imageBytes = [IO.File]::ReadAllBytes((Resolve-Path $Image))
+$needles = @(
+  $latin1.GetString([Text.Encoding]::UTF8.GetBytes('Mensagem aberta')),
+  $latin1.GetString([Text.Encoding]::Unicode.GetBytes('Mensagem aberta')),
+  $latin1.GetString($imageBytes, 2000, 64)
+)
+
 # «Abrir com» runs the ProgID's command: the app starts with the image and stays open.
 $app = Start-Process $exe -ArgumentList "`"$Image`"" -PassThru
 Start-Sleep -Seconds 8
 Check (-not $app.HasExited) 'HIDE.exe starts with an image and stays open'
-Stop-Process -Id $app.Id -Force
+
+$kept = FilesIn $webview
+Write-Host "WebView2 keeps $($kept.Count) files in ${webview}"
+Check ($kept.Count -gt 0) "WebView2 keeps its browser's files in $webview"
+$holding = @()
+foreach ($file in $kept) {
+  try { $text = $latin1.GetString([IO.File]::ReadAllBytes($file.FullName)) } catch { Write-Host "in use, not read: $($file.FullName)"; continue }
+  if (@($needles | Where-Object { $text.Contains($_, [StringComparison]::Ordinal) }).Count -gt 0) { $holding += $file.FullName }
+}
+Check ($holding.Count -eq 0) "no file of WebView2 holds the message revealed or the image ($($holding -join ', '))"
+Check ((FilesIn $tauriDefault).Count -eq 0) "nothing is in Tauri's own folder, $tauriDefault"
+
+# Closed as a person closes it, the app removes WebView2's folder.
+Check ($app.CloseMainWindow()) 'the window of HIDE.exe is asked to close'
+Check ($app.WaitForExit(30000)) 'HIDE.exe quits when its window is closed'
+for ($i = 0; $i -lt 10 -and (Test-Path $webview); $i++) { Start-Sleep -Seconds 1 }
+Check (-not (Test-Path $webview)) "HIDE.exe removes $webview when it quits"
 Start-Sleep -Seconds 2
 
 Install 'an installation over the one there'

@@ -3,6 +3,7 @@
 // HIDE_UI_TEST_THEME, as the system would give it, and the size of its window from
 // HIDE_UI_TEST_WINDOW_SIZE. The mode the desktop's portal gives on Linux is checked by hand
 // (docs/release-pc.md).
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Driver, eventually, Key, type Session } from "../support/webdriver.ts";
@@ -56,6 +57,54 @@ for (const theme of ["dark", "light"]) {
     });
   });
 }
+
+/** Where Windows keeps whether its apps are light (1) or dark (0). */
+const PERSONALIZE = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+
+/** Windows's choice for its apps: 0 dark, 1 light, or null when it has none. */
+function appsUseLightTheme(): number | null {
+  try {
+    const out = execFileSync("reg", ["query", PERSONALIZE, "/v", "AppsUseLightTheme"], { encoding: "utf8" });
+    const match = out.match(/AppsUseLightTheme\s+REG_DWORD\s+0x([0-9a-f]+)/i);
+    return match ? parseInt(match[1], 16) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setAppsUseLightTheme(value: number | null) {
+  if (value === null) {
+    execFileSync("reg", ["delete", PERSONALIZE, "/v", "AppsUseLightTheme", "/f"]);
+  } else {
+    execFileSync("reg", ["add", PERSONALIZE, "/v", "AppsUseLightTheme", "/t", "REG_DWORD", "/d", String(value), "/f"]);
+  }
+}
+
+// The way a person has it, with no theme of a UI test's: Windows's apps in dark mode. It changes
+// that choice of whoever runs it, so it runs only on a CI runner.
+test(
+  "on Windows, the window is dark when Windows's apps are",
+  {
+    skip:
+      (process.platform !== "win32" && "Windows only") ||
+      (process.env.GITHUB_ACTIONS !== "true" && "it changes Windows's choice of light or dark: CI only"),
+  },
+  async () => {
+    const before = appsUseLightTheme();
+    setAppsUseLightTheme(0);
+    try {
+      await launched({}, async (session) => {
+        const mode = await eventually(
+          () => session.execute<Mode>(MODE),
+          (mode) => mode.dark,
+        );
+        assert.ok(mode.background < 80 && mode.text > 180, JSON.stringify(mode));
+      });
+    } finally {
+      setAppsUseLightTheme(before);
+    }
+  },
+);
 
 /** How many columns each section has, as it is laid out. */
 const COLUMNS = `

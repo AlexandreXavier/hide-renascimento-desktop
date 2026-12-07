@@ -35,7 +35,7 @@ pub(crate) fn remove() {
     #[cfg(windows)]
     {
         let folder = folder();
-        for _ in 0..30 {
+        for _ in 0..50 {
             match std::fs::remove_dir_all(&folder) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                     std::thread::sleep(std::time::Duration::from_millis(100));
