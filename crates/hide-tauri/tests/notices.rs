@@ -82,6 +82,45 @@ fn the_notices_leave_out_what_only_builds_or_tests_the_app() {
     }
 }
 
+/// The licences ADR-0006 takes into the app: MIT, Apache, BSD, ISC and CC0. The Unicode data the
+/// owner accepted is an exception for its crates alone, below.
+const ADR_0006: [&str; 6] = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "CC0-1.0",
+];
+
+/// The list `accepted = [...]` on the line of `text` that begins with `start`.
+fn accepted_in(text: &str, start: &str) -> Vec<String> {
+    let line = text
+        .lines()
+        .map(str::trim_start)
+        .find(|line| line.starts_with(start))
+        .unwrap_or_else(|| panic!("no {start}"));
+    let list = line.split_once('[').unwrap().1.split_once(']').unwrap().0;
+    list.split(',')
+        .map(|id| id.trim().trim_matches('"').to_string())
+        .filter(|id| !id.is_empty())
+        .collect()
+}
+
+#[test]
+fn the_notices_accept_only_the_licences_of_adr_0006() {
+    let about = fs::read_to_string(repository().join("crates/hide-tauri/about.toml")).unwrap();
+    assert_eq!(accepted_in(&about, "accepted = ["), ADR_0006, "about.toml");
+    let script = fs::read_to_string(repository().join("scripts/notices-pc.sh")).unwrap();
+    assert_eq!(
+        accepted_in(&script, "const accepted = ["),
+        ADR_0006,
+        "the npm packages, in scripts/notices-pc.sh"
+    );
+    let notices = committed_notices();
+    assert!(!notices.contains("(Zlib)"), "no crate is under Zlib alone");
+}
+
 #[test]
 fn the_unicode_licence_is_there_for_the_unicode_tables_alone() {
     let notices = committed_notices();

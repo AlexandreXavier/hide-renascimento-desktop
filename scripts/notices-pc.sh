@@ -13,7 +13,7 @@
 #     compiled into it, from its Cargo.lock (crates/hide-tauri/linux/gst-plugin-tauri).
 # Of the network, only the licence files of the few packages that carry none are asked, from their
 # repositories, at the commit each package names, checked by their SHA-256 (about.toml). It fails
-# when the app ships code under a licence other than MIT, Apache, BSD, ISC, CC0 or Zlib, with the
+# when the app ships code under a licence other than MIT, Apache, BSD, ISC or CC0, with the
 # Unicode data the owner accepted (ADR-0006, about.toml).
 #
 #   scripts/notices-pc.sh           writes the notices again; it needs cargo-about 0.9.3, and
@@ -268,11 +268,11 @@ npm_notices() {
     const [modules, list] = process.argv.slice(1);
     const names = list.split("\n");
     // The order is the preference, as in about.toml.
-    const accepted = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0", "Zlib"];
+    const accepted = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0"];
     const titles = {
       "MIT": "MIT License", "Apache-2.0": "Apache License 2.0", "BSD-2-Clause": "BSD 2-Clause \"Simplified\" License",
       "BSD-3-Clause": "BSD 3-Clause \"New\" or \"Revised\" License", "ISC": "ISC License",
-      "CC0-1.0": "Creative Commons Zero v1.0 Universal", "Zlib": "zlib License",
+      "CC0-1.0": "Creative Commons Zero v1.0 Universal",
     };
     // The licence file of each licence, as packages name them.
     const files = {

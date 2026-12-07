@@ -2,11 +2,12 @@
 # third-party code in HIDE para Windows and HIDE para Linux. «Acerca da HIDE» shows them. HIDE para
 # Mac has its own, in about.toml at the root.
 
-# Only MIT, Apache, BSD, ISC, CC0 and Zlib (ADR-0006). Do not add to this list, nor accept another
+# Only MIT, Apache, BSD, ISC and CC0 (ADR-0006). Do not add to this list, nor accept another
 # licence for one crate: the notices are not written when the app ships a crate it cannot take. The
-# one exception, the owner's, is the Unicode data below.
+# one exception, the owner's, is the Unicode data below. Every crate offered under Zlib, as
+# miniz_oxide, zune-jpeg and raw-window-handle are, is also offered, and taken, under MIT or Apache.
 # The order is the preference: a crate offered under MIT or Apache is listed under MIT.
-accepted = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0", "Zlib"]
+accepted = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0"]
 
 targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 ignore-build-dependencies = true

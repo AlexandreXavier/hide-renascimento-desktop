@@ -1,8 +1,8 @@
 # Written by scripts/notices-pc.sh: what notices.txt was written from, and its SHA-256.
 cargo-about 0.9.3
 rust 1.99.1
-a768ca749c1b42ea9c45249af62de5455049960cafb3b641c9c80594f4164ea4  crates/hide-tauri/about.toml
-fae84dd6e82ba8466e77891b5756ece7f04df7a439714c84af25411e64d3c483  scripts/notices-pc.sh
+9633827b2d3f4d39f0f74f83f6a86a194a87ed693d65a0ceac03ee0d667ee0a6  crates/hide-tauri/about.toml
+8b7b699808f171153a2fe82c6290a82c0a1a443e7f948e661f0aa67ece38f071  scripts/notices-pc.sh
 3cec9a9a01471e8e2404947d0a513e16e15d6923d0722849ab6e98a4ea7eb6be  scripts/notices-pc.hbs
 c5fdc2ec7a8eb72496c756b9f7ed474f5ebd96c3eda9ef3afde00f4164b9dd13  crates/hide-tauri/linux/gst-plugin-tauri/Cargo.toml
 9562f5dd7e33a2f1345ecca66d3119787dc416643c544e5f1097b7ae621bd481  crates/hide-tauri/linux/gst-plugin-tauri/Cargo.lock
