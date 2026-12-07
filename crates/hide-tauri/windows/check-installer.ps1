@@ -119,9 +119,14 @@ Check ($info.ProductVersion -like "$Version*") "HIDE.exe is version $Version ($(
 $entry = Get-ItemProperty $uninstallKey
 Check ($entry.DisplayName -eq 'HIDE' -and $entry.DisplayVersion -eq $Version) "Apps lists HIDE $Version"
 
+# The shortcuts are named as GLOSSARY.md names the app in the installer's language, which is
+# Windows's own when the installer has it, else English, its first.
+$language = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName
+$name = if ($language -in 'pt', 'es') { 'HIDE para Windows' } else { 'HIDE for Windows' }
+$names = 'HIDE for Windows', 'HIDE para Windows'
 foreach ($place in $programs, $desktop) {
-  $shortcut = Join-Path $place 'HIDE para Windows.lnk'
-  Check ((Test-Path $shortcut) -and (Same (Target $shortcut) $exe)) "«HIDE para Windows» in $place opens HIDE.exe"
+  $shortcut = Join-Path $place "$name.lnk"
+  Check ((Test-Path $shortcut) -and (Same (Target $shortcut) $exe)) "«$name» in $place opens HIDE.exe (Windows in $language)"
 }
 Check (@(Get-ChildItem $programs -Recurse -Filter *.lnk | Where-Object { Same (Target $_.FullName) $exe }).Count -eq 1) 'the Start menu has one shortcut to HIDE 6'
 
@@ -152,7 +157,9 @@ for ($i = 0; $i -lt 30 -and (Test-Path $uninstallKey); $i++) { Start-Sleep -Seco
 Check (-not (Test-Path $exe)) 'uninstalling removes HIDE.exe'
 Check (-not (Test-Path $uninstallKey)) 'uninstalling removes HIDE from Apps'
 foreach ($place in $programs, $desktop) {
-  Check (-not (Test-Path (Join-Path $place 'HIDE para Windows.lnk'))) "uninstalling removes «HIDE para Windows» from $place"
+  foreach ($each in $names) {
+    Check (-not (Test-Path (Join-Path $place "$each.lnk"))) "uninstalling leaves no «$each» in $place"
+  }
 }
 Check (-not (Test-Path "$classes\$progId")) 'uninstalling removes the ProgID'
 foreach ($extension in $extensions) {

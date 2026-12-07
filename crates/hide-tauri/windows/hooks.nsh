@@ -2,12 +2,14 @@
 ; includes this file before its own definitions. The release workflow proves it on windows-latest
 ; (.github/workflows/release-pc.yml), with a HIDE 4.x faked beside it.
 ;
-; - The shortcuts are named «HIDE para Windows», not «HIDE». HIDE 4.x (electron-builder) has
-;   $SMPROGRAMS\HIDE.lnk and $DESKTOP\HIDE.lnk, which Tauri's own shortcuts, named after the
-;   product, would overwrite; the two HIDE coexist (ADR-0009). So Tauri's are turned off, by
-;   setting its /NS (no shortcuts) before it makes them, and these are made instead, under the same
-;   rules as Tauri's: none with /NS or when updating; the desktop one from the finish page's
-;   checkbox, or always in a silent or passive install.
+; - The shortcuts are named after the app in the installer's language, as GLOSSARY.md names it:
+;   «HIDE for Windows» in English, «HIDE para Windows» in Portuguese and in Spanish. Never «HIDE»:
+;   HIDE 4.x (electron-builder) has $SMPROGRAMS\HIDE.lnk and $DESKTOP\HIDE.lnk, which Tauri's own
+;   shortcuts, named after the product, would overwrite; the two HIDE coexist (ADR-0009). So
+;   Tauri's are turned off, by setting its /NS (no shortcuts) before it makes them, and these are
+;   made instead, under the same rules as Tauri's: none with /NS or when updating; the desktop one
+;   from the finish page's checkbox, or always in a silent or passive install. Uninstalling removes
+;   them by either name, whatever language installed them.
 ; - «Abrir com» for PNG and JPEG, without becoming the app by default: a ProgID of HIDE's own,
 ;   listed in the OpenWithProgids of each extension. Tauri's fileAssociations would write the
 ;   extension's default value, which makes HIDE the default where the person never chose one.
@@ -15,11 +17,14 @@
 ; - Updating keeps the identity (the Credential Manager) and the contacts (%APPDATA%\HIDE): no
 ;   installer or uninstaller touches either.
 
-!define HIDE_SHORTCUT "HIDE para Windows"
+!define HIDE_SHORTCUT_EN "HIDE for Windows"
+!define HIDE_SHORTCUT_PT "HIDE para Windows"
 !define HIDE_PROGID "uk.hideapp.hide.imagem"
 
 ; 1 when this installation makes the shortcuts.
 Var HideShortcuts
+; The shortcuts' name, in the installer's language.
+Var HideShortcutName
 
 !macro HIDE_FOR_EACH_EXTENSION MACRO
   !insertmacro ${MACRO} ".png"
@@ -35,6 +40,13 @@ Var HideShortcuts
   DeleteRegValue HKCU "Software\Classes\${EXTENSION}\OpenWithProgids" "${HIDE_PROGID}"
 !macroend
 
+!macro HIDE_REMOVE_SHORTCUTS NAME
+  !insertmacro UnpinShortcut "$SMPROGRAMS\${NAME}.lnk"
+  Delete "$SMPROGRAMS\${NAME}.lnk"
+  !insertmacro UnpinShortcut "$DESKTOP\${NAME}.lnk"
+  Delete "$DESKTOP\${NAME}.lnk"
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
   StrCpy $HideShortcuts 1
   ${If} $NoShortcutMode = 1
@@ -42,12 +54,18 @@ Var HideShortcuts
     StrCpy $HideShortcuts 0
   ${EndIf}
   StrCpy $NoShortcutMode 1
+  ; The languages are loaded by now: Tauri's template inserts this hook in its install section.
+  ${If} $LANGUAGE = ${LANG_ENGLISH}
+    StrCpy $HideShortcutName "${HIDE_SHORTCUT_EN}"
+  ${Else}
+    StrCpy $HideShortcutName "${HIDE_SHORTCUT_PT}"
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
   ${If} $HideShortcuts = 1
-    CreateShortcut "$SMPROGRAMS\${HIDE_SHORTCUT}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\${HIDE_SHORTCUT}.lnk"
+    CreateShortcut "$SMPROGRAMS\$HideShortcutName.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\$HideShortcutName.lnk"
     ${If} $PassiveMode = 1
     ${OrIf} ${Silent}
       Call HideDesktopShortcut
@@ -69,18 +87,16 @@ Var HideShortcuts
 
   Function HideDesktopShortcut
     ${If} $HideShortcuts = 1
-      CreateShortcut "$DESKTOP\${HIDE_SHORTCUT}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-      !insertmacro SetLnkAppUserModelId "$DESKTOP\${HIDE_SHORTCUT}.lnk"
+      CreateShortcut "$DESKTOP\$HideShortcutName.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+      !insertmacro SetLnkAppUserModelId "$DESKTOP\$HideShortcutName.lnk"
     ${EndIf}
   FunctionEnd
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
-    !insertmacro UnpinShortcut "$SMPROGRAMS\${HIDE_SHORTCUT}.lnk"
-    Delete "$SMPROGRAMS\${HIDE_SHORTCUT}.lnk"
-    !insertmacro UnpinShortcut "$DESKTOP\${HIDE_SHORTCUT}.lnk"
-    Delete "$DESKTOP\${HIDE_SHORTCUT}.lnk"
+    !insertmacro HIDE_REMOVE_SHORTCUTS "${HIDE_SHORTCUT_EN}"
+    !insertmacro HIDE_REMOVE_SHORTCUTS "${HIDE_SHORTCUT_PT}"
 
     !insertmacro HIDE_FOR_EACH_EXTENSION HIDE_NOT_OPEN_WITH
     DeleteRegKey HKCU "Software\Classes\${HIDE_PROGID}"

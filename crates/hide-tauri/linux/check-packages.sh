@@ -31,10 +31,12 @@ field() { dpkg-deb --field "$deb" "$1"; }
 [ "$(field Architecture)" = amd64 ] || fail "the .deb is for amd64"
 ok "the .deb is hide $version for amd64"
 depends=$(field Depends)
-for package in libwebkit2gtk-4.1-0 libgtk-3-0 libsecret-1-0; do
+for package in libwebkit2gtk-4.1-0 libgtk-3-0; do
   [[ ", $depends," == *", $package"[,\ ]* ]] || fail "the .deb depends on $package: $depends"
 done
-ok "the .deb depends on WebKitGTK 4.1, GTK 3 and libsecret: $depends"
+# The identity goes to the Secret Service over D-Bus, in Rust (ADR-0008): nothing links libsecret.
+[[ "$depends" != *libsecret* ]] || fail "the .deb does not depend on libsecret, which nothing uses: $depends"
+ok "the .deb depends on WebKitGTK 4.1 and GTK 3, and not on libsecret: $depends"
 # A Secret Service for the identity is recommended, never required: without one HIDE still hides
 # and reveals open messages (ADR-0008).
 [[ ", $(field Recommends)," == *", gnome-keyring,"* ]] || fail "the .deb recommends gnome-keyring: $(field Recommends)"
@@ -70,13 +72,62 @@ ok "«Abrir com» offers HIDE for PNG and JPEG, and HIDE is the default for neit
 ls /usr/share/icons/hicolor/*/apps/hide-tauri.png > /dev/null || fail "the icon is installed"
 ok "the icon is installed"
 
-# The app starts with an image, as «Abrir com» starts it, and stays open.
-dbus-run-session -- xvfb-run -a bash -c "
-  $binary '$image' & app=\$!
-  sleep 8
-  kill -0 \$app || exit 1
-  kill \$app" || fail "HIDE starts with an image and stays open"
+# The app, run for 8 seconds with the arguments $1 on a screen of its own, stays open; then the
+# number of colours on that screen. The screenshot is kept out of the folders looked at below.
+screen=$(mktemp --suffix=.png -p "${RUNNER_TEMP:-$PWD}")
+colours() {
+  dbus-run-session -- xvfb-run -a -s "-screen 0 1280x1024x24" bash -c "
+    $binary $1 & app=\$!
+    sleep 8
+    kill -0 \$app || exit 1
+    import -window root '$screen'
+    kill \$app" > /dev/null || return 1
+  identify -format %k "$screen"
+}
+
+# The app starts with an image, as «Abrir com» starts it, and stays open. It reveals the image's
+# message and shows the image beside it: the screen has many more colours than without the image,
+# for a window whose page did not load would show neither.
+without=$(colours "") || fail "HIDE starts and stays open"
+before=$(mktemp)
+with=$(colours "'$image'") || fail "HIDE starts with an image and stays open"
 ok "HIDE starts with an image and stays open"
+[ "$with" -gt $((without + 1000)) ] ||
+  fail "the window shows the image it opened: $with colours, $without without it"
+ok "the window shows the image it opened: $with colours, $without without it"
+rm -f "$screen"
+
+# «Nada de dados no disco»: the webview is incognito, an ephemeral WebKitGTK context in memory. In
+# the folders where WebKitGTK would keep the app's data and caches (Tauri's, and its own by the
+# program's name) there is no file, and no file written while the app ran holds the message it
+# revealed (IMAGE.PNG is the HIDE web's aberta.png: «Mensagem aberta — …») nor the image.
+for folder in "$HOME/.local/share/uk.hideapp.hide" "$HOME/.cache/uk.hideapp.hide" \
+  "$HOME/.local/share/hide-tauri" "$HOME/.cache/hide-tauri"; do
+  kept=$(find "$folder" -type f 2> /dev/null || true)
+  [ -z "$kept" ] || fail "the webview keeps nothing in $folder: $kept"
+done
+written=$(mktemp)
+find "$HOME/.local" "$HOME/.cache" "$HOME/.config" /tmp /var/tmp ${XDG_RUNTIME_DIR:+"$XDG_RUNTIME_DIR"} \
+  -xdev -type f -newer "$before" 2> /dev/null | grep -vxF -e "$before" -e "$written" > "$written" || true
+echo "written while HIDE ran:"; sed 's/^/  /' "$written"
+python3 -I -c '
+import sys
+image = open(sys.argv[1], "rb").read()
+text = "Mensagem aberta"
+needles = [text.encode("utf-8"), text.encode("utf-16-le"), image[2000:2064]]
+found = []
+for path in open(sys.argv[2]).read().splitlines():
+    try:
+        data = open(path, "rb").read()
+    except OSError:
+        continue
+    if any(needle in data for needle in needles):
+        found.append(path)
+print("\n".join(found))
+sys.exit(1 if found else 0)
+' "$image" "$written" || fail "no file written while HIDE ran holds the message or the image"
+rm -f "$before" "$written"
+ok "the webview keeps nothing on disk: no folder of its own, and nothing of the message or the image"
 
 # --- Updating and removing keep the contacts ---
 contacts="$HOME/.local/share/hide/contactos.json"
@@ -94,10 +145,11 @@ query() { rpm -qp --queryformat "$1" "$rpm" 2> /dev/null; }
 [ "$(query '%{NAME} %{VERSION} %{RELEASE} %{ARCH}')" = "hide $version 1 x86_64" ] ||
   fail "the .rpm is hide $version-1 for x86_64, not $(query '%{NAME} %{VERSION} %{RELEASE} %{ARCH}')"
 requires=$(rpm -qpR "$rpm" 2> /dev/null)
-for library in 'libwebkit2gtk-4.1.so.0()(64bit)' 'libgtk-3.so.0()(64bit)' 'libsecret-1.so.0()(64bit)'; do
+for library in 'libwebkit2gtk-4.1.so.0()(64bit)' 'libgtk-3.so.0()(64bit)'; do
   grep -qxF "$library" <<< "$requires" || fail "the .rpm requires $library: $requires"
 done
-ok "the .rpm is hide $version and requires WebKitGTK 4.1, GTK 3 and libsecret"
+! grep -q libsecret <<< "$requires" || fail "the .rpm does not require libsecret, which nothing uses: $requires"
+ok "the .rpm is hide $version and requires WebKitGTK 4.1 and GTK 3, and not libsecret"
 rpm -qp --recommends "$rpm" 2> /dev/null | grep -qx gnome-keyring || fail "the .rpm recommends gnome-keyring"
 ! grep -q gnome-keyring <<< "$requires" || fail "the .rpm does not require gnome-keyring"
 ok "the .rpm recommends gnome-keyring without requiring it"
