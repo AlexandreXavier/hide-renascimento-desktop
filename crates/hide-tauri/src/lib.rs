@@ -227,8 +227,8 @@ struct Message {
 
 /// Extracts the message the image in the request's body carries, the file's own bytes, off the
 /// interface's thread, as the identity of this PC: an addressed message opens only for the one it
-/// was addressed to, and is `NOT_FOR_YOU` for any other, or before there is one. An error is the
-/// engine's code.
+/// was addressed to, and is `NOT_FOR_YOU` for any other, or before there is one; on a Linux with no
+/// Secret Service it is `NO_SECRET_SERVICE`. Any other error is the engine's code.
 #[tauri::command]
 async fn extract(
     request: Request<'_>,
@@ -237,16 +237,19 @@ async fn extract(
 ) -> Result<Message, String> {
     let file = bytes(request.body()).ok_or_else(|| "INVALID_IMAGE".to_string())?;
     let hide = engine.0.clone();
-    let identity = identity.identity().clone();
-    tauri::async_runtime::spawn_blocking(move || hide.extract_as(&file, &identity))
-        .await
-        .map_err(|_| "INVALID_IMAGE".to_string())?
-        .map(|message| Message {
-            text: message.text,
-            addressed: message.kind == Kind::Addressed,
-            sender: message.sender_code,
-        })
-        .map_err(|error| error.code().to_string())
+    let (identity, vault) = (identity.identity().clone(), identity.vault().clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        hide.extract_as(&file, &identity)
+            .map_err(|error| identity::why_here(error, &vault))
+    })
+    .await
+    .map_err(|_| "INVALID_IMAGE".to_string())?
+    .map(|message| Message {
+        text: message.text,
+        addressed: message.kind == Kind::Addressed,
+        sender: message.sender_code,
+    })
+    .map_err(str::to_string)
 }
 
 /// The bytes the interface sent. The webview's other way to the app, used when the first fails,

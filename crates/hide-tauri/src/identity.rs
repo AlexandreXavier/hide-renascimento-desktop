@@ -9,7 +9,7 @@
 
 #[cfg(debug_assertions)]
 use hide_core::IdentityStorage;
-use hide_core::{Identity, qr_png};
+use hide_core::{HideError, Identity, qr_png};
 use hide_pc::VaultIdentityStorage;
 use serde::Serialize;
 use tauri::State;
@@ -36,6 +36,30 @@ impl MyIdentity {
     /// The identity, which the contacts share: their verification numbers are made with it.
     pub(crate) fn identity(&self) -> &Identity {
         &self.identity
+    }
+
+    /// The vault, which says whether the system has one.
+    pub(crate) fn vault(&self) -> &VaultIdentityStorage {
+        &self.vault
+    }
+}
+
+/// The code of why an addressed message gave no result on this PC: on a Linux with no Secret
+/// Service (`vault` false) there is no identity to keep nor to open it with, which «O meu código»
+/// explains (`NO_SECRET_SERVICE`), rather than the engine's code, which would ask to unlock the
+/// device or say that it is not for this person. Otherwise the engine's.
+pub(crate) fn why(error: HideError, vault: bool) -> &'static str {
+    match error {
+        HideError::IdentityUnavailable | HideError::NotForYou if !vault => "NO_SECRET_SERVICE",
+        _ => error.code(),
+    }
+}
+
+/// [`why`], asking the vault only when it matters: D-Bus is asked off the interface's thread.
+pub(crate) fn why_here(error: HideError, vault: &VaultIdentityStorage) -> &'static str {
+    match error {
+        HideError::IdentityUnavailable | HideError::NotForYou => why(error, vault.exists()),
+        _ => error.code(),
     }
 }
 
@@ -140,4 +164,40 @@ async fn off_the_interface<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(work)
         .await
         .map_err(|_| "IDENTITY_UNAVAILABLE".to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::why;
+    use hide_core::HideError;
+
+    #[test]
+    fn an_addressed_message_on_a_pc_with_no_vault_says_there_is_none() {
+        // Hidden: the identity cannot be kept. Extracted: there is none to open it with.
+        assert_eq!(
+            why(HideError::IdentityUnavailable, false),
+            "NO_SECRET_SERVICE"
+        );
+        assert_eq!(why(HideError::NotForYou, false), "NO_SECRET_SERVICE");
+    }
+
+    #[test]
+    fn with_a_vault_the_engine_says_why() {
+        assert_eq!(
+            why(HideError::IdentityUnavailable, true),
+            "IDENTITY_UNAVAILABLE"
+        );
+        assert_eq!(why(HideError::NotForYou, true), "NOT_FOR_YOU");
+    }
+
+    #[test]
+    fn anything_else_is_the_engines_code_with_or_without_a_vault() {
+        for vault in [true, false] {
+            assert_eq!(why(HideError::NoPayload, vault), "NO_PAYLOAD");
+            assert_eq!(
+                why(HideError::VerificationFailed, vault),
+                "VERIFICATION_FAILED"
+            );
+        }
+    }
 }

@@ -45,6 +45,15 @@ const texts: Record<string, string> = {
 const olderVersion =
   "As imagens feitas pela HIDE 4.x só se abrem na versão anterior, que está em hideapp.uk/download.";
 
+/**
+ * The app's own code for an addressed message, hidden or extracted, on a Linux with no Secret
+ * Service, where no identity can be kept (ADR-0008): what «O meu código» says there.
+ */
+const noSecretService = [
+  "Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro.",
+  "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas.",
+];
+
 /** Why the contacts refused a change: the engine's code, and the name a code is saved under. */
 export interface Refusal {
   code: string;
@@ -67,6 +76,7 @@ export function refusal({ code, savedAs }: Refusal): [string, ...string[]] {
  * have, as for a file that could not be read, says that the image did not open.
  */
 export function explanation(code: string): string[] {
+  if (code === "NO_SECRET_SERVICE") return noSecretService;
   const text = texts[code] ?? texts.INVALID_IMAGE;
   return code === "NO_PAYLOAD" ? [text, olderVersion] : [text];
 }

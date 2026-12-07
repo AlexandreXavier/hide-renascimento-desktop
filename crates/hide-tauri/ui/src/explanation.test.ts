@@ -66,6 +66,16 @@ test("a HEIC photo says it has to be converted first", () => {
   assert.ok(repository("crates/hide-pc/src/cover.rs").includes(`"HEIC_UNSUPPORTED"`), "hide-pc's code");
 });
 
+// An addressed message on a Linux with no Secret Service (ADR-0008): what «O meu código» says there,
+// not «Desbloqueie o dispositivo», which would not help.
+test("an addressed message on a Linux with no Secret Service says why, as «O meu código» does", () => {
+  assert.deepEqual(explanation("NO_SECRET_SERVICE"), [
+    "Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro.",
+    "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas.",
+  ]);
+  assert.ok(repository("crates/hide-tauri/src/identity.rs").includes(`"NO_SECRET_SERVICE"`), "the app's code");
+});
+
 // The Mac's code_explanation (sections/add_contact.rs): the name the code is saved under.
 test("a code already saved says under which name, as on the Mac", () => {
   const add = repository("crates/hide-app/src/sections/add_contact.rs");

@@ -183,13 +183,16 @@ pub(crate) async fn hide_message(
     };
     changed(&app);
     let hide = engine.0.clone();
-    let sender = identity.identity().clone();
-    let hidden = tauri::async_runtime::spawn_blocking(move || match &recipient {
-        Some(contact) => hide.hide_for(&text, &cover, contact, &sender),
-        None => hide.hide(&text, &cover),
+    let (sender, vault) = (identity.identity().clone(), identity.vault().clone());
+    let hidden = tauri::async_runtime::spawn_blocking(move || {
+        match &recipient {
+            Some(contact) => hide.hide_for(&text, &cover, contact, &sender),
+            None => hide.hide(&text, &cover),
+        }
+        .map_err(|error| crate::identity::why_here(error, &vault))
     })
     .await
-    .unwrap_or(Err(HideError::VerificationFailed));
+    .unwrap_or(Err(HideError::VerificationFailed.code()));
     if ocultar.flow().hidden(ticket, hidden) {
         changed(&app);
     }

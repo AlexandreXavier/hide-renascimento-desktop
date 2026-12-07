@@ -11,7 +11,7 @@
 //! answer counts only if nothing newer happened since: a new cover replaces one still opening and
 //! cancels a hide under way, and starting over cancels both.
 
-use hide_core::{Contact, Contacts, CoverImage, HiddenImage, HideError, Size};
+use hide_core::{Contact, Contacts, CoverImage, HiddenImage, Size};
 use serde::Serialize;
 
 /// The cover image, as far as it got. A cover that did not open keeps the code of why: the
@@ -35,7 +35,7 @@ enum Stage {
     /// shown.
     Hiding,
     /// The hide failed; the message can be changed and hidden again.
-    Failed(HideError),
+    Failed(&'static str),
     /// The image written, once it gave the message back, and whether it has left the app (saved,
     /// copied or dragged out). From then on the message is done with.
     Result { image: HiddenImage, delivered: bool },
@@ -267,7 +267,7 @@ impl HideFlow {
     pub(crate) fn hidden(
         &mut self,
         ticket: Ticket,
-        hidden: Result<HiddenImage, HideError>,
+        hidden: Result<HiddenImage, &'static str>,
     ) -> bool {
         if !self.is_current(ticket) || !matches!(self.stage, Stage::Hiding) {
             return false;
@@ -362,7 +362,7 @@ impl HideFlow {
             can_hide: editable && matches!(space, Space::Fits { .. }),
             hiding: matches!(self.stage, Stage::Hiding),
             failure: match self.stage {
-                Stage::Failed(error) => Some(error.code()),
+                Stage::Failed(code) => Some(code),
                 _ => None,
             },
             result,
@@ -378,7 +378,9 @@ impl HideFlow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hide_core::{Contacts, Hide, Identity, MemoryContactsStorage, MemoryIdentityStorage};
+    use hide_core::{
+        Contacts, Hide, HideError, Identity, MemoryContactsStorage, MemoryIdentityStorage,
+    };
     use hide_pc::PcDecoder;
 
     fn hide() -> Hide {
@@ -526,7 +528,7 @@ mod tests {
     /// `text` hidden in the flow's cover, as the app does it off the interface's thread.
     fn hidden(flow: &mut HideFlow, text: &str) {
         let (ticket, cover, _) = flow.start_hiding(text).expect("Ocultar goes ahead");
-        let image = hide().hide(text, &cover);
+        let image = hide().hide(text, &cover).map_err(|e| e.code());
         assert!(flow.hidden(ticket, image));
     }
 
@@ -542,7 +544,7 @@ mod tests {
         );
         assert!(!hiding.can_hide);
 
-        assert!(flow.hidden(ticket, hide().hide("Olá", &cover)));
+        assert!(flow.hidden(ticket, hide().hide("Olá", &cover).map_err(|e| e.code())));
         let view = flow.view("Olá");
         assert!(!view.hiding);
         let result = view.result.expect("the result is shown");
@@ -571,7 +573,7 @@ mod tests {
     fn a_hide_that_fails_says_why_and_the_message_can_be_changed() {
         let mut flow = with_cover(640, 480);
         let (ticket, _, _) = flow.start_hiding("Olá").unwrap();
-        assert!(flow.hidden(ticket, Err(HideError::VerificationFailed)));
+        assert!(flow.hidden(ticket, Err("VERIFICATION_FAILED")));
         let view = flow.view("Olá");
         assert_eq!(view.failure, Some("VERIFICATION_FAILED"));
         assert!(view.editable);
@@ -584,7 +586,7 @@ mod tests {
         let mut flow = with_cover(640, 480);
         let (ticket, cover, _) = flow.start_hiding("Olá").unwrap();
         flow.open_cover().unwrap();
-        assert!(!flow.hidden(ticket, hide().hide("Olá", &cover)));
+        assert!(!flow.hidden(ticket, hide().hide("Olá", &cover).map_err(|e| e.code())));
         assert_eq!(flow.view("Olá").result, None);
         assert!(!flow.view("Olá").hiding);
     }
@@ -713,7 +715,9 @@ mod tests {
 
         let (ticket, cover, recipient) = flow.start_hiding("Só para ti").unwrap();
         let recipient = recipient.expect("the hide is for the contact chosen");
-        let image = hide().hide_for("Só para ti", &cover, &recipient, &ana.identity);
+        let image = hide()
+            .hide_for("Só para ti", &cover, &recipient, &ana.identity)
+            .map_err(|e| e.code());
         assert!(flow.hidden(ticket, image));
 
         let png = &flow.result().unwrap().png;
@@ -768,7 +772,9 @@ mod tests {
     /// `text` hidden in the flow's cover for its recipient, by `sender`.
     fn hidden_for_the_recipient(flow: &mut HideFlow, sender: &Person, text: &str) {
         let (ticket, cover, recipient) = flow.start_hiding(text).unwrap();
-        let image = hide().hide_for(text, &cover, &recipient.unwrap(), &sender.identity);
+        let image = hide()
+            .hide_for(text, &cover, &recipient.unwrap(), &sender.identity)
+            .map_err(|e| e.code());
         assert!(flow.hidden(ticket, image));
     }
 

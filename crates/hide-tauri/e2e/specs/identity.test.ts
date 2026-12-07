@@ -9,7 +9,7 @@
 // reads open messages.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Driver, eventually, webImage, type Session } from "../support/webdriver.ts";
+import { Driver, eventually, webCode, webImage, type Session } from "../support/webdriver.ts";
 
 const noSecretService = process.env.HIDE_E2E_NO_SECRET_SERVICE === "1";
 
@@ -137,6 +137,73 @@ test(
       }
     } finally {
       await driver.stop();
+    }
+  },
+);
+
+/** What «O meu código» says on a Linux with no Secret Service, and an addressed message there. */
+const NO_VAULT = [
+  "Este PC não tem um Secret Service, o cofre do Linux onde a HIDE guarda a identidade, por isso não é possível criar uma. A HIDE nunca guarda a identidade num ficheiro.",
+  "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas.",
+];
+
+/** Something the page answers, once `accept` takes it. */
+const read = <T>(session: Session, script: string, accept: (value: T) => boolean, seconds?: number) =>
+  eventually(() => session.execute<T>(script), accept, seconds);
+
+test(
+  "on a Linux with no Secret Service, an addressed message says why, hidden or extracted",
+  { skip: !noSecretService },
+  async () => {
+    // The contacts are a file, which this Linux keeps: the test's own, removed when it ends.
+    const contacts = `ui-test-sem-cofre-${process.pid}-${Date.now()}`;
+    const driver = await Driver.start({ HIDE_UI_TEST_LANGUAGE: "pt-PT", HIDE_UI_TEST_CONTACTS: contacts });
+    try {
+      const session = await driver.launch();
+      try {
+        // Extrair: the message may well be for this person, but there is no identity to open it.
+        await session.click("#separador-extrair");
+        await session.type("#extrair-ficheiro", webImage("destinada.png"));
+        const extracted = await read<string[]>(
+          session,
+          `return [...document.querySelectorAll("#extrair-estado p")].map((p) => p.textContent);`,
+          (status) => status.length > 0 && status[0] !== "A extrair…",
+        );
+        assert.deepEqual(extracted, NO_VAULT);
+
+        // Ocultar, for a contact: nothing asks to create an identity, and the hide says why.
+        await session.click("#separador-ocultar");
+        await session.type("#ocultar-ficheiro", webImage("sem-mensagem.png"));
+        await session.click("#ocultar-adicionar-contacto");
+        await session.type("#codigo-do-contacto", webCode("destinatario"));
+        await read<boolean>(session, `return !document.getElementById("nome-do-contacto").disabled;`, (on) => on);
+        await session.type("#nome-do-contacto", "Destinatário de ensaio");
+        await read<boolean>(session, `return !document.getElementById("guardar-contacto").disabled;`, (on) => on);
+        await session.click("#guardar-contacto");
+        await read<string>(
+          session,
+          `return document.getElementById("ocultar-espaco").textContent;`,
+          (space) => space === "Escreva a mensagem a ocultar. Cabem 320 bytes nesta imagem.",
+        );
+        await session.type("#mensagem-a-ocultar", "Só para ti");
+        await read<boolean>(session, `return !document.getElementById("ocultar-mensagem").disabled;`, (on) => on);
+        await session.click("#ocultar-mensagem");
+        const failure = await read<string | null>(
+          session,
+          `const dialog = document.querySelector("dialog[open]");
+           const failure = document.getElementById("ocultar-falha");
+           return dialog ? "dialog " + dialog.id : failure.hidden ? null : failure.textContent;`,
+          (shown) => shown !== null,
+          60,
+        );
+        assert.equal(failure, NO_VAULT.join(" "));
+      } finally {
+        await session.close();
+      }
+    } finally {
+      await driver.stop();
+      // The app removes the test's contacts as it starts.
+      await withApp({ HIDE_UI_TEST_CONTACTS: contacts, HIDE_UI_TEST_FORGET_CONTACTS: "1" }, async () => {});
     }
   },
 );
