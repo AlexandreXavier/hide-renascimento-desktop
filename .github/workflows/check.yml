@@ -15,7 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-15-intel]
+        # Apple silicon and Intel. macos-15 rather than macos-26: the macOS 26 arm64 runners were too
+        # scarce to be picked up, and macos-15 has the same Xcode 26.3, selected below.
+        runner: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
