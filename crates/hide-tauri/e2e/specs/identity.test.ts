@@ -147,6 +147,9 @@ const NO_VAULT = [
   "Para criar uma identidade, instale o gnome-keyring, ou ligue o Secret Service do KWallet, e volte a entrar no PC. Até lá, pode ocultar e extrair mensagens abertas.",
 ];
 
+/** What Extrair says before an image has given its answer. */
+const EXTRAIR_WAITING = ["Escolha uma imagem para ver a mensagem que ela traz.", "A extrair…"];
+
 /** Something the page answers, once `accept` takes it. */
 const read = <T>(session: Session, script: string, accept: (value: T) => boolean, seconds?: number) =>
   eventually(() => session.execute<T>(script), accept, seconds);
@@ -167,7 +170,7 @@ test(
         const extracted = await read<string[]>(
           session,
           `return [...document.querySelectorAll("#extrair-estado p")].map((p) => p.textContent);`,
-          (status) => status.length > 0 && status[0] !== "A extrair…",
+          (status) => status.length > 0 && !EXTRAIR_WAITING.includes(status[0]),
         );
         assert.deepEqual(extracted, NO_VAULT);
 
