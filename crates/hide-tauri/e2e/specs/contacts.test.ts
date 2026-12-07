@@ -140,7 +140,11 @@ async function choose(session: Session, name: string): Promise<Shown> {
   const at = rows.indexOf(name);
   assert.ok(at >= 0, `${name} is not in the list: ${JSON.stringify(rows)}`);
   await session.click(`#lista-de-contactos li:nth-child(${at + 1}) button`);
-  return eventually(() => shown(session), (s) => s.chosen?.name === name);
+  // Once the app has said whether there is a verification number, which asks the vault.
+  return eventually(
+    () => shown(session),
+    (s) => s.chosen?.name === name && (s.chosen.number !== null || s.chosen.needsIdentity !== null),
+  );
 }
 
 /** A name for a test's own item or file that no other test, nor an earlier run, has used. */
@@ -225,7 +229,10 @@ test("a contact is saved, kept, verified, given a new code, renamed and removed"
       await eventually(() => shown(session), (s) => s.dialog?.id === "dialogo-substituir-codigo");
       await session.type("#novo-codigo", newCode);
       await session.click("#dialogo-substituir-codigo button[value=confirmar]");
-      window = await eventually(() => shown(session), (s) => s.dialog === null && s.chosen?.code === newCode);
+      window = await eventually(
+        () => shown(session),
+        (s) => s.dialog === null && s.chosen?.code === newCode && s.chosen.number !== null,
+      );
       assert.equal(window.chosen!.name, NAME);
       assert.equal(window.chosen!.verified, false, "the verification must be repeated");
       assert.deepEqual(window.list, [{ name: NAME, verified: false, chosen: true }]);

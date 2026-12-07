@@ -148,6 +148,11 @@ async function showChosen() {
   detail.hidden = contact === undefined;
   if (!contact) return;
   detailName.textContent = contact.name;
+  // Another contact, or another code: nothing of the last one's verification until the app answers.
+  if (detailCode.textContent !== contact.code) {
+    verification.hidden = true;
+    needsIdentity.hidden = true;
+  }
   detailCode.textContent = contact.code;
   const mine = ++numbers;
   let digits: string | null;
