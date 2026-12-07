@@ -103,6 +103,8 @@ let pressed: { x: number; y: number } | undefined;
 let recipients: Contact[] = [];
 /** Counts the readings of the contacts: only the last one is shown. */
 let readings = 0;
+/** The options «Para» shows, as their codes and names. */
+let recipientOptions = "";
 
 export function start() {
   element<HTMLButtonElement>("ocultar-escolher").addEventListener("click", chooseCover);
@@ -235,14 +237,19 @@ function showRecipients(now: Shown) {
   const options = [{ code: "", name: tr("Qualquer pessoa") }, ...recipients];
   // The recipient, until the contacts read again name it.
   if (chosen && !recipients.some((contact) => contact.code === chosen.code)) options.push(chosen);
-  recipient.replaceChildren(
-    ...options.map(({ code, name }) => {
-      const option = document.createElement("option");
-      option.value = code;
-      option.textContent = name;
-      return option;
-    }),
-  );
+  // Made again only when they changed: not under the person's pointer at each key typed.
+  const shownOptions = JSON.stringify(options.map(({ code, name }) => [code, name]));
+  if (shownOptions !== recipientOptions) {
+    recipientOptions = shownOptions;
+    recipient.replaceChildren(
+      ...options.map(({ code, name }) => {
+        const option = document.createElement("option");
+        option.value = code;
+        option.textContent = name;
+        return option;
+      }),
+    );
+  }
   recipient.value = chosen?.code ?? "";
   recipient.disabled = !now.editable;
   addRecipient.disabled = !now.editable;
