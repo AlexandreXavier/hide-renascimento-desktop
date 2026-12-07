@@ -105,7 +105,8 @@ async function running(done: (session: Session) => Promise<void>) {
 async function chooseCover(session: Session) {
   await session.click("#separador-ocultar");
   await session.type("#ocultar-ficheiro", photo(files.folder, 2000, 1500));
-  return eventually(() => shown(session), (s) => s.size !== null);
+  // The size is written before the picture has loaded: the cover is shown once both are.
+  return eventually(() => shown(session), (s) => s.size !== null && s.cover !== null);
 }
 
 /** Ocultar with a cover from a file and the message, up to the result. */
