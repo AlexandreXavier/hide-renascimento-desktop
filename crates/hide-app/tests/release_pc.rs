@@ -313,7 +313,7 @@ fn an_unsigned_setup_exe_is_refused_unless_asked_for() {
     );
     assert_eq!(sandbox.uploads(), "", "nothing is uploaded");
 
-    // Asked for, as for a test of the site before #35: said in the listing, and uploaded.
+    // Asked for, as HIDE 6.0 ships unsigned (ADR-0006): said in the listing, and uploaded.
     let output = sandbox.release_folder(&["--unsigned"]);
     assert!(output.status.success(), "{}", report(&output));
     let setup = fs::read(sandbox.folder().join(SETUP)).unwrap();

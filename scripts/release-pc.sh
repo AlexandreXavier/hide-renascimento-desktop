@@ -4,8 +4,8 @@
 #
 #   scripts/release-pc.sh FOLDER             upload the three installers in FOLDER
 #   scripts/release-pc.sh --dry-run FOLDER   only check them and print what the site needs
-#   scripts/release-pc.sh --unsigned FOLDER  accept a setup.exe without a signature (a test of the
-#                                            site before the signing ticket, #35; never a release)
+#   scripts/release-pc.sh --unsigned FOLDER  accept a setup.exe without a signature, said so in the
+#                                            listing: HIDE 6.0 ships unsigned (ADR-0006)
 #
 # FOLDER is the artifact hide-pc-VERSION of the release workflow (.github/workflows/release-pc.yml),
 # downloaded with `gh run download RUN -n hide-pc-VERSION -D FOLDER`: the three installers of the
@@ -85,7 +85,7 @@ for installer in "${installers[@]}"; do
     elif [ "$unsigned" = yes ]; then
       line="$line  NOT SIGNED"
     else
-      echo "$name is not signed: the release workflow signs it once #35 is done (--unsigned to test the site)" >&2
+      echo "$name is not signed: HIDE 6.0 ships unsigned (ADR-0006), so say so with --unsigned" >&2
       exit 1
     fi
   fi

@@ -9,7 +9,7 @@
 #
 # Signing: when the secret WINDOWS_SIGNING exists, Tauri signs HIDE.exe, the uninstaller and the
 # setup.exe through crates/hide-tauri/windows/sign.ps1, and the signature must be valid. Without it
-# (until #35) the setup.exe is unsigned, and the hook is proved instead with a certificate made on
+# (HIDE 6.0 has no certificate, ADR-0006) the setup.exe is unsigned, and the hook is proved instead with a certificate made on
 # the runner, whose installer is thrown away.
 name: release-pc
 on:
@@ -96,7 +96,7 @@ jobs:
             jq -n --arg sign "$sign" '{bundle: {windows: {signCommand: {cmd: "pwsh", args: ["-NoProfile", "-File", $sign, "%1"]}}}}' > "$RUNNER_TEMP/signing.conf.json"
             args+=(--config "$RUNNER_TEMP/signing.conf.json")
           else
-            echo "::warning::no secret WINDOWS_SIGNING: the setup.exe is not signed (#35)"
+            echo "::warning::no secret WINDOWS_SIGNING: the setup.exe is not signed (ADR-0006)"
           fi
           cargo tauri build "${args[@]}"
           mkdir -p "$GITHUB_WORKSPACE/dist"
@@ -110,7 +110,7 @@ jobs:
         run: crates/hide-tauri/windows/check-installer.ps1 "dist\HIDE_${env:VERSION}_x64-setup.exe" crates\hide-macos\tests\fixtures\web\aberta.png $env:VERSION
 
       # Without the secret, the same hook with a certificate made here and trusted only here: the
-      # signing step is ready for #35, which only has to add its service to sign.ps1.
+      # signing step is ready for a certificate, which only has to add its service to sign.ps1.
       - name: The signing hook, proved with a certificate of the runner
         if: env.SIGNS != 'true'
         shell: pwsh

@@ -9,7 +9,7 @@
 #                       Only the workflow's proof of this hook uses it: it trusts nothing outside
 #                       the runner, and the workflow refuses a release whose signature is not
 #                       trusted on a clean Windows.
-#   any other           not done yet. The signing ticket (#35) chooses the service, adds its branch
+#   any other           not done yet: HIDE 6.0 is unsigned (ADR-0006). A certificate, once bought, adds its branch
 #                       here, with the timestamp (RFC 3161, SHA-256), and its credentials to the
 #                       same JSON object.
 # Never put a certificate or a key in the repository.
