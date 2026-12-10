@@ -27,7 +27,9 @@ The keys follow those of HIDE 4.x in `src/lib/release.ts` of `hide-site` (`deskt
 
 A tag `pc-v<version>` runs it for a release; the artifact is kept 90 days. A push that changes the packaging, or a run from the Actions tab, runs it as a rehearsal, whose artifact is kept a week. No run publishes anything: no GitHub release, nothing on the site.
 
-## Signing the setup.exe (#35)
+## Signing the setup.exe
+
+**HIDE 6.0 ships unsigned** (ADR-0006): no free certificate exists for a paid app sold by an individual in Portugal, and the owner chose not to buy one. Windows shows SmartScreen's «O Windows protegeu o computador» with «Editor desconhecido»; the person clicks «Mais informações» and then «Executar mesmo assim». The support page of the site says so. Everything below is ready for the day a certificate is bought.
 
 The workflow signs only when the repository has the secret **`WINDOWS_SIGNING`**. Without it the setup.exe is built unsigned, with a warning in the run, and the hook is proved instead: a second build signs through it with a certificate made on the runner and trusted only there, and that installer is thrown away.
 
@@ -37,7 +39,7 @@ With the secret, Tauri's `signCommand` runs `crates/hide-tauri/windows/sign.ps1`
 2. **The secret `WINDOWS_SIGNING`** in the repository's Actions secrets: a JSON object with `"service"` and that service's credentials, for example `{"service": "<name>", …}`. Never a certificate, a key or a password in the repository.
 3. **That service's branch in `sign.ps1`**, which signs one file with SHA-256 and an RFC 3161 timestamp. Until it is written, a secret naming another service fails the build: the setup.exe is never released half-signed.
 
-`scripts/release-pc.sh` refuses a setup.exe without a signature.
+`scripts/release-pc.sh` refuses a setup.exe without a signature unless given `--unsigned`, which every 6.0 release uses.
 
 ## Before every release
 
@@ -61,5 +63,5 @@ What no runner can do. Use the installers of the run of the tag (`gh run downloa
 1. **The version.** Set it in `crates/hide-tauri/tauri.conf.json` and `crates/hide-tauri/Cargo.toml`, on `main`.
 2. **The tag.** `git tag pc-v<version>` on that commit and `git push origin pc-v<version>`. Wait for `release-pc` to be green.
 3. **The checks above**, with the artifact of that run.
-4. **Upload.** `scripts/release-pc.sh --dry-run FOLDER` checks the three against `SHA256SUMS` and the signature, and prints each key with its size and SHA-256. Then, with the token of the Blob store of the site in `BLOB_READ_WRITE_TOKEN` (from the site's Vercel settings; never in a file of this repository) and the Vercel CLI, `scripts/release-pc.sh FOLDER` uploads them. It never replaces a key already in the store: a version on the site keeps its SHA-256. `--unsigned` accepts an unsigned setup.exe, for a test of the site before #35 only.
+4. **Upload.** `scripts/release-pc.sh --dry-run FOLDER` checks the three against `SHA256SUMS` and the signature, and prints each key with its size and SHA-256. Then, with the token of the Blob store of the site in `BLOB_READ_WRITE_TOKEN` (from the site's Vercel settings; never in a file of this repository) and the Vercel CLI, `scripts/release-pc.sh FOLDER` uploads them. It never replaces a key already in the store: a version on the site keeps its SHA-256. `--unsigned` accepts the unsigned setup.exe of HIDE 6.0 and marks it NOT SIGNED in the listing.
 5. **The site.** In `src/lib/release.ts` of `hide-site`, the new artifacts with the keys, sizes, date and SHA-256 the script printed, and HIDE 4.x as «versão anterior». Publishing the site needs the owner's OK.
