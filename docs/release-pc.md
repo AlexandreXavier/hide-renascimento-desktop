@@ -55,8 +55,55 @@ What no runner can do. Use the installers of the run of the tag (`gh run downloa
    - **«Abrir com» → HIDE** on a PNG and a JPEG, with HIDE closed and with it open: the image opens in Extrair, in the window there; PNG and JPEG still open in the app they opened in before.
    - **The screen reader:** Narrator and NVDA on Windows, Orca on Ubuntu, reading every control and image, and everything done with the keyboard alone.
    - **The menus, Ajuda and the mode:** Ctrl+1/2/3, Ctrl+O, Ctrl+S and F1 do what their menu items do, once. «Ajuda da HIDE» opens hideapp.uk/support/windows or /support/linux in the browser. With the system switched to dark mode and back (on Ubuntu, in Settings → Appearance), the window follows while it is open.
-   - On Ubuntu without a Secret Service (a minimal session): open messages still hide and reveal, and «O meu código» says why there is no identity.
+   - On Ubuntu without a Secret Service (HIDE opened on a bus where nobody offers one, below): open messages still hide and reveal, and «O meu código» says why there is no identity.
    - Uninstall: HIDE and its shortcuts go, 4.x stays.
+4. **The steps of the virtual machines,** from ticket #36:
+
+   - **What there is (2026-12-11).** VMware Fusion 13.6.4 on the development iMac, and in `/Volumes/Vouga/HIDE-PC-VMs/` three machines, each with 2 processors, 4 GB, EFI, the network card disconnected and the test user `ensaio`:
+
+     | Machine | System | Disk | Clean snapshot |
+     | --- | --- | --- | --- |
+     | `Windows10.vmwarevm` («Windows 10 HIDE») | Windows 10 22H2 Pro, English, not activated | 64 GB | `Windows 10 limpo` |
+     | `Windows11.vmwarevm` («Windows 11 HIDE») | Windows 11 Pro, Portuguese, not activated, no TPM | 64 GB | `Windows 11 limpo` |
+     | `Ubuntu2204.vmwarevm` («Ubuntu 22.04 HIDE») | Ubuntu 22.04.5 Desktop, English with en_GB formats, Portuguese keyboard, GNOME Keyring | 40 GB | `Ubuntu 22.04 limpo` |
+
+     On Windows `ensaio` is an administrator with no password. On Ubuntu its password, needed for `sudo` and to install, is the owner's; the screen never locks itself there (`org.gnome.desktop.screensaver lock-enabled` is false). The ISOs they were made from are in `iso/` with their `SHA256SUMS`. None has VMware Tools: the machines are shut down from inside, never with `vmrun stop`. Each reads a CD from `/Volumes/Vouga/HIDE-PC-VMs/partilha/HIDE.iso`.
+   - **Put a version in them.** With the installers of the run of the tag in `FOLDER`:
+
+     ```bash
+     P=/Volumes/Vouga/HIDE-PC-VMs/partilha
+     rm -rf $P/conteudo && mkdir -p $P/conteudo
+     cp FOLDER/HIDE_*_x64-setup.exe FOLDER/HIDE_*_amd64.deb FOLDER/HIDE-*.x86_64.rpm $P/conteudo/
+     cp scripts/vm/sem-secret-service.conf $P/conteudo/
+     cp crates/hide-macos/tests/fixtures/web/aberta.png $P/conteudo/mensagem-aberta.png
+     rm -f $P/HIDE.iso
+     hdiutil makehybrid -iso -joliet -default-volume-name HIDEENSAIO -o $P/HIDE.iso $P/conteudo
+     ```
+
+     Add HIDE 4.x's installers to `conteudo` for the checks with 4.x installed.
+   - **Go back to the clean state and start one.** With the machine off:
+
+     ```bash
+     L="/Applications/VMware Fusion.app/Contents/Library"
+     V=/Volumes/Vouga/HIDE-PC-VMs/Windows11.vmwarevm/Windows11.vmx
+     "$L/vmrun" -T fusion revertToSnapshot "$V" "Windows 11 limpo"
+     "$L/vmrun" -T fusion start "$V" gui
+     ```
+
+     The snapshots were taken with the CD drive already pointing at `HIDE.iso`.
+   - **In the machine.** The disk **HIDEENSAIO** is in Explorer (Windows) or in the dock (Ubuntu). On Windows, open the setup.exe from it: with no signature, SmartScreen says «O Windows protegeu o computador», and «Mais informações» → «Executar mesmo assim» goes on (ADR-0006). On Ubuntu, `sudo apt install /media/ensaio/HIDEENSAIO/HIDE_<version>_amd64.deb`, which needs no network on 22.04 except for what it depends on and the machine lacks; for that, and for the check of WebView2 on Windows 10, connect the network card in Fusion for that step alone.
+   - **The Secret Service on Ubuntu.** It is on: GNOME Keyring runs in the session and its login keyring opens with the login, because `ensaio` logs in with a password. `busctl --user status org.freedesktop.secrets` shows it: `gnome-keyring-daemon --daemonize --login`. To check HIDE without one, open HIDE on a bus of its own where nobody offers it, from a terminal:
+
+     ```bash
+     dbus-run-session --config-file=/media/ensaio/HIDEENSAIO/sem-secret-service.conf -- hide-tauri
+     ```
+
+     Closing that window turns it back on; nothing in the machine changes.
+   - **To make them again:**
+     1. Download the ISOs: Windows 10 and Windows 11 from Microsoft's download pages (the links last 24 hours), Ubuntu 22.04 Desktop from releases.ubuntu.com, and check them with the SHA-256 the pages give.
+     2. **Windows.** `scripts/vm/windows-vm.sh Windows10 windows9-64 <ISO> en-GB` and `scripts/vm/windows-vm.sh Windows11 windows11-64 <ISO> pt-PT`. Start the machine and, in Fusion's window, press a key when it says «Press any key to boot from CD or DVD» (in the EFI boot manager that shows up if you miss it, choose the first CDROM). The rest installs alone from `scripts/vm/autounattend.xml` and ends on the desktop of `ensaio`: about 40 minutes for Windows 10 and over an hour for Windows 11 on Vouga. The machines take 10 GB (Windows 10, Ubuntu) and 18 GB (Windows 11) of Vouga.
+     3. **Ubuntu.** `vmware-vdiskmanager -c -s 40GB -a lsilogic -t 0`, and a `.vmx` like the Windows one with `guestOS = "ubuntu-64"`, one CD with the ISO and no second. In the installer: English, the Portuguese keyboard, «Normal installation» with no updates or third-party software, «Erase disk», Lisbon, the user `ensaio` and «Require my password to log in» (with automatic login the login keyring stays locked). Then, in a terminal: `gsettings set org.gnome.desktop.screensaver lock-enabled false`, and, if the time zone or the formats came out wrong, `timedatectl set-timezone Europe/Lisbon` and `localectl set-locale LANG=en_GB.UTF-8` (the ISO has no Portuguese locale).
+     4. Shut each down from inside, point its last CD at `partilha/HIDE.iso` in the `.vmx` (`sata0:2.fileName` on Windows, `sata0:1.fileName` with `sata0:1.startConnected = "TRUE"` on Ubuntu), disconnect the Windows ISO (`sata0:1.startConnected = "FALSE"`), and take the clean snapshot with `vmrun -T fusion snapshot <vmx> "<name>"`.
 
 ## Steps
 
